@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
 import Header from '@/components/header';
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { FirebaseClientProvider } from '@/firebase';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -35,14 +36,16 @@ export default function RootLayout({
           spaceGrotesk.variable
         )}
       >
-        <SidebarProvider>
-          <div className="flex min-h-screen w-full flex-col">
-            <Header />
-            <main className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col gap-4 md:gap-8">
-              {children}
-            </main>
-          </div>
-        </SidebarProvider>
+        <FirebaseClientProvider>
+          <SidebarProvider>
+            <div className="flex min-h-screen w-full flex-col">
+              <Header />
+              <main className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col gap-4 md:gap-8">
+                {children}
+              </main>
+            </div>
+          </SidebarProvider>
+        </FirebaseClientProvider>
         <Toaster />
       </body>
     </html>

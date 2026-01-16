@@ -10,6 +10,10 @@
           "type": "string",
           "description": "Unique identifier for the vehicle entity."
         },
+        "creatorId": {
+          "type": "string",
+          "description": "The UID of the user who created the vehicle record."
+        },
         "vin": {
           "type": "string",
           "description": "Vehicle Identification Number."
@@ -113,6 +117,7 @@
       },
       "required": [
         "id",
+        "creatorId",
         "vin",
         "make",
         "model",

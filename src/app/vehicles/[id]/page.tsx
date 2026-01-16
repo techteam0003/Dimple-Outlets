@@ -1,22 +1,70 @@
-import { getVehicleById, getVehicles } from '@/lib/data';
-import { notFound } from 'next/navigation';
+'use client';
+
+import { notFound, useParams } from 'next/navigation';
 import Image from 'next/image';
+import { doc } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, ExternalLink, MapPin, Printer, Share2, ShieldCheck } from 'lucide-react';
 import VehicleDetailGallery from '@/components/vehicle-detail-gallery';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { Vehicle } from '@/types';
 
-export async function generateStaticParams() {
-    const vehicles = await getVehicles({});
-    return vehicles.map((vehicle) => ({
-      id: vehicle.id.toString(),
-    }));
+
+function VehicleDetailSkeleton() {
+  return (
+    <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <div className="grid lg:grid-cols-5 gap-8">
+        <div className="lg:col-span-3">
+          <Skeleton className="w-full aspect-[4/3] rounded-lg" />
+          <div className="grid grid-cols-5 gap-2 mt-4">
+            <Skeleton className="w-full aspect-video rounded-md" />
+            <Skeleton className="w-full aspect-video rounded-md" />
+            <Skeleton className="w-full aspect-video rounded-md" />
+            <Skeleton className="w-full aspect-video rounded-md" />
+            <Skeleton className="w-full aspect-video rounded-md" />
+          </div>
+        </div>
+        <div className="lg:col-span-2 space-y-6">
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-24 rounded-full" />
+            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-6 w-1/4" />
+          </div>
+          <Skeleton className="h-12 w-1/2" />
+          <div className="flex gap-2">
+            <Skeleton className="h-11 w-36" />
+            <Skeleton className="h-11 w-48" />
+          </div>
+          <Card>
+            <CardHeader><Skeleton className="h-7 w-40" /></CardHeader>
+            <CardContent className="space-y-3">
+              {[...Array(9)].map((_, i) => <Skeleton key={i} className="h-5 w-full" />)}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
 }
 
-export default async function VehicleDetailPage({ params }: { params: { id: string } }) {
-  const vehicleId = parseInt(params.id, 10);
-  const vehicle = await getVehicleById(vehicleId);
+export default function VehicleDetailPage() {
+  const params = useParams();
+  const vehicleId = params.id as string;
+  const firestore = useFirestore();
+
+  const vehicleRef = useMemoFirebase(() => {
+    if (!firestore || !vehicleId) return null;
+    return doc(firestore, 'vehicles', vehicleId);
+  }, [firestore, vehicleId]);
+
+  const { data: vehicle, isLoading, error } = useDoc<Vehicle>(vehicleRef);
+
+  if (isLoading) {
+    return <VehicleDetailSkeleton />;
+  }
 
   if (!vehicle) {
     notFound();
@@ -86,7 +134,7 @@ export default async function VehicleDetailPage({ params }: { params: { id: stri
                 </CardContent>
             </Card>
 
-             {vehicle.features.length > 0 && (
+             {vehicle.features && vehicle.features.length > 0 && (
               <Card>
                 <CardHeader>
                   <CardTitle className="font-headline text-xl">Features</CardTitle>

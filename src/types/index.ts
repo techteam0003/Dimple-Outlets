@@ -1,5 +1,6 @@
 export type Vehicle = {
-  id: number;
+  id: string; // Changed to string for Firestore
+  creatorId: string;
   vin: string;
   make: string;
   model: string;

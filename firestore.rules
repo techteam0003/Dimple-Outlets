@@ -2,8 +2,8 @@
  * Core Philosophy: This ruleset establishes a public-read model for a vehicle inventory.
  * Anyone, including unauthenticated users, can read and list vehicle data, which is
  * essential for a public-facing catalog or inventory browser. Write operations (creating,
- * updating, or deleting vehicle records) are strictly controlled and are intended to
- * be restricted to the user who created the record.
+ * updating, or deleting vehicle records) are strictly controlled and are restricted to
+ * the user who created the record.
  *
  * Data Structure: The entire application's data is stored in a single, top-level
  * collection named `vehicles`. Each document in this collection represents one vehicle,
@@ -14,11 +14,9 @@
  * - Public Read Access: The `vehicles` collection is world-readable to support browsing,
  *   filtering, and searching the inventory by any user.
  * - Ownership-Based Writes (CRITICAL): To securely manage who can modify the inventory,
- *   all write operations must be tied to a specific user. This requires that each
- *   vehicle document contains a denormalized `creatorId` field that stores the UID
-*    of the user who uploaded it. Currently, this field is missing from the data
- *   model, so all write operations are DISABLED by default. The rules must be updated
- *   to validate this field once it is added to the application schema.
+ *   all write operations are tied to a specific user. Each vehicle document contains a
+ *   `creatorId` field that stores the UID of the user who uploaded it. The rules
+ *   validate this field for all write operations.
  * - No User Listing: The rules do not support listing users or any other top-level
  *   collections besides `vehicles`.
  *
@@ -43,51 +41,44 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // =====================================================================
-    // The following helper functions are placeholders for when an ownership
-    // field (e.g., `creatorId`) is added to the 'Vehicle' entity.
-    // =====================================================================
-
     /**
      * Checks if the currently authenticated user is the owner of a document.
      * Assumes the document data has a 'creatorId' field.
-     *
-     * function isOwner(creatorId) {
-     *   return isSignedIn() && request.auth.uid == creatorId;
-     * }
      */
+    function isOwner(creatorId) {
+      return isSignedIn() && request.auth.uid == creatorId;
+    }
 
     /**
      * Checks for ownership on an existing document. Used for update and delete.
      * Prevents operations on documents that do not exist.
-     *
-     * function isExistingOwner() {
-     *   return resource != null && isOwner(resource.data.creatorId);
-     * }
      */
+    function isExistingOwner() {
+      return resource != null && isOwner(resource.data.creatorId);
+    }
+    
+    /**
+     * Ensures that the creatorId field is not changed during an update.
+     */
+    function creatorIdIsImmutable() {
+      return request.resource.data.creatorId == resource.data.creatorId;
+    }
 
     /**
      * @description Manages access to the vehicle inventory.
      * @path /vehicles/{vehicleId}
-     * @allow (get) Any user, signed in or not, can read a specific vehicle document.
-     * @deny (create) An authenticated user attempts to create a vehicle record. Denied because writes are disabled pending a schema update.
-     * @principle Public Read with Owner-Only Writes. Reads are open, but writes require ownership validation which is currently disabled.
+     * @allow (get, list) Any user, signed in or not, can read vehicle documents.
+     * @allow (create) An authenticated user can create a vehicle record, but only if they set themselves as the creator.
+     * @allow (update, delete) Only the user who created the vehicle record can update or delete it.
+     * @principle Public Read with Owner-Only Writes.
      */
     match /vehicles/{vehicleId} {
       allow get: if true;
       allow list: if true;
 
-      // CRITICAL: Cannot implement owner-only writes. The 'Vehicle' entity is missing a 'creatorId' or 'ownerId' field.
-      // To enable secure writes, add a `creatorId` field to your Vehicle documents and update the rules below.
-      //
-      // EXAMPLE for `create`:
-      // allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid;
-      //
-      // EXAMPLE for `update` and `delete`:
-      // allow update, delete: if isExistingOwner(); // isExistingOwner() would check resource.data.creatorId
-      allow create: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
-      allow update: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
-      allow delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create: if isSignedIn() && isOwner(request.resource.data.creatorId);
+      allow update: if isExistingOwner() && creatorIdIsImmutable();
+      allow delete: if isExistingOwner();
     }
   }
 }
