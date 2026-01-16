@@ -10,21 +10,76 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useUser } from '@/firebase';
-import { addVehicle, addVehicles } from '@/lib/vehicle-actions';
 import { Vehicle } from '@/types';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
-type UploadStatus = 'idle' | 'parsing' | 'uploading' | 'success' | 'error';
+
+type LocalVehicle = Omit<Vehicle, 'id' | 'creatorId'>;
+
+type UploadStatus = 'idle' | 'parsing' | 'success' | 'error';
+
+// This component will display the parsed data in a table
+function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
+  if (vehicles.length === 0) {
+    return null;
+  }
+
+  const PREVIEW_COUNT = 100;
+
+  return (
+    <Card className="mt-8">
+      <CardHeader>
+        <CardTitle>Data Preview</CardTitle>
+        <CardDescription>
+          {vehicles.length > PREVIEW_COUNT
+            ? `Showing the first ${PREVIEW_COUNT} of ${vehicles.length} records.`
+            : `Showing ${vehicles.length} records.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ScrollArea className="h-[500px] border rounded-md">
+          <Table>
+            <TableHeader className="sticky top-0 bg-muted">
+              <TableRow>
+                <TableHead>Make</TableHead>
+                <TableHead>Model</TableHead>
+                <TableHead>Year</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>VIN</TableHead>
+                <TableHead>Stock #</TableHead>
+                <TableHead>Condition</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {vehicles.slice(0, PREVIEW_COUNT).map((vehicle, index) => (
+                <TableRow key={index}>
+                  <TableCell>{vehicle.make}</TableCell>
+                  <TableCell>{vehicle.model}</TableCell>
+                  <TableCell>{vehicle.year}</TableCell>
+                  <TableCell>{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(vehicle.price)}</TableCell>
+                  <TableCell>{vehicle.vin}</TableCell>
+                  <TableCell>{vehicle.stock_number}</TableCell>
+                  <TableCell>{vehicle.condition}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </ScrollArea>
+      </CardContent>
+    </Card>
+  );
+}
+
 
 function SubmitButton({ uploadStatus }: { uploadStatus: UploadStatus }) {
-  const isSubmitting = uploadStatus === 'parsing' || uploadStatus === 'uploading';
+  const isSubmitting = uploadStatus === 'parsing';
 
   const buttonText: Record<UploadStatus, string> = {
-    idle: 'Import Data',
+    idle: 'Preview Data',
     parsing: 'Parsing file...',
-    uploading: 'Uploading to database...',
-    success: 'Import Successful',
-    error: 'Import Failed',
+    success: 'Data Loaded',
+    error: 'Parsing Failed',
   };
 
   return (
@@ -35,14 +90,12 @@ function SubmitButton({ uploadStatus }: { uploadStatus: UploadStatus }) {
   );
 }
 
-function FileUploadArea() {
+function FileUploadArea({ onDataParsed }: { onDataParsed: (data: LocalVehicle[]) => void }) {
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
-  const firestore = useFirestore();
-  const { user } = useUser();
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -62,7 +115,7 @@ function FileUploadArea() {
     }
   };
 
-  const normalizeVehicleData = (data: any[]): Omit<Vehicle, 'id' | 'creatorId'>[] => {
+  const normalizeVehicleData = (data: any[]): LocalVehicle[] => {
     return data.map(v => ({
       make: v.make || 'Unknown',
       model: v.model || 'Unknown',
@@ -80,7 +133,7 @@ function FileUploadArea() {
       color: v.color || 'Black',
       engine_cylinders: parseInt(v.engine_cylinders, 10) || 4,
       engine_displacement: v.engine_displacement || '2.0L',
-      condition: (v.condition as Vehicle['condition']) || 'Used',
+      condition: (v.condition as Vehicle['condition']) || 'New',
       listing_link: v.listing_link || '#',
       carfax_link: v.carfax_link || null,
       dealer_name: v.dealer_name || 'DriveYard',
@@ -99,11 +152,7 @@ function FileUploadArea() {
       toast({ title: 'Error', description: 'Please select a file.', variant: 'destructive' });
       return;
     }
-    if (!firestore || !user) {
-      toast({ title: 'Error', description: 'Could not connect to database. Please try again.', variant: 'destructive' });
-      return;
-    }
-
+    
     setUploadStatus('parsing');
     try {
         let vehiclesFromFile: any[] = [];
@@ -126,25 +175,22 @@ function FileUploadArea() {
       }
 
       const newVehicles = normalizeVehicleData(vehiclesFromFile);
-
-      setUploadStatus('uploading');
-      await addVehicles(firestore, user.uid, newVehicles);
+      
+      onDataParsed(newVehicles);
       
       setUploadStatus('success');
       toast({
         title: 'Success',
-        description: `File imported successfully. Added ${newVehicles.length} vehicles.`,
+        description: `File parsed successfully. Loaded ${newVehicles.length} vehicles for preview.`,
       });
       formRef.current?.reset();
       setSelectedFile(null);
       
-      // Reset status after a delay
       setTimeout(() => setUploadStatus('idle'), 3000);
 
     } catch (e: any) {
       setUploadStatus('error');
       toast({ title: 'Error processing file', description: e.message, variant: 'destructive' });
-      // Reset status after a delay
       setTimeout(() => setUploadStatus('idle'), 3000);
     }
   };
@@ -186,21 +232,14 @@ function FileUploadArea() {
   );
 }
 
-function ManualEntryForm() {
+function ManualEntryForm({ onVehicleAdded }: { onVehicleAdded: (vehicle: LocalVehicle) => void }) {
     const { toast } = useToast();
     const formRef = useRef<HTMLFormElement>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const firestore = useFirestore();
-    const { user } = useUser();
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
         
-        if (!firestore || !user) {
-          toast({ title: 'Error', description: 'Could not connect to database. Please try again.', variant: 'destructive' });
-          return;
-        }
-
         setIsSubmitting(true);
         const formData = new FormData(formRef.current!);
 
@@ -215,7 +254,7 @@ function ManualEntryForm() {
         }
   
         try {
-            const newVehicleData: Omit<Vehicle, 'id' | 'creatorId'> = {
+            const newVehicleData: LocalVehicle = {
                 make,
                 model,
                 year,
@@ -244,9 +283,9 @@ function ManualEntryForm() {
                 image_hint: 'car placeholder',
             };
 
-            await addVehicle(firestore, user.uid, newVehicleData);
+            onVehicleAdded(newVehicleData);
 
-            toast({ title: 'Success', description: `Successfully added ${year} ${make} ${model}.` });
+            toast({ title: 'Success', description: `Successfully added ${year} ${make} ${model} to preview.` });
             formRef.current?.reset();
 
         } catch (e: any) {
@@ -298,9 +337,19 @@ function ManualEntryForm() {
 }
 
 export default function UploadPage() {
+  const [vehicles, setVehicles] = useState<LocalVehicle[]>([]);
+  
+  const handleDataParsed = (data: LocalVehicle[]) => {
+    setVehicles(data);
+  };
+  
+  const handleVehicleAdded = (vehicle: LocalVehicle) => {
+    setVehicles(prevVehicles => [vehicle, ...prevVehicles]);
+  };
+
   return (
     <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         <div className="text-center mb-8">
             <h1 className="text-3xl font-headline font-bold tracking-tight sm:text-4xl">
                 Upload Inventory
@@ -319,11 +368,11 @@ export default function UploadPage() {
               <CardHeader>
                 <CardTitle>Upload a file</CardTitle>
                 <CardDescription>
-                    Drag and drop your inventory file here or click to select a file.
+                    Drag and drop your inventory file here or click to select a file. Data will be shown in a table below for preview.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <FileUploadArea />
+                <FileUploadArea onDataParsed={handleDataParsed} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -332,15 +381,18 @@ export default function UploadPage() {
               <CardHeader>
                 <CardTitle>Add a single vehicle</CardTitle>
                 <CardDescription>
-                    Fill out the form below to add a new vehicle to your inventory.
+                    Fill out the form below to add a new vehicle to the preview table.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <ManualEntryForm />
+                <ManualEntryForm onVehicleAdded={handleVehicleAdded} />
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
+
+        <VehicleDataTable vehicles={vehicles} />
+
       </div>
     </div>
   );
