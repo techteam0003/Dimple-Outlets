@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, FormEvent, useEffect } from 'react';
-import { FileUp, FilePlus2, ListPlus, Loader2, File as FileIcon, X } from 'lucide-react';
+import { FileUp, FilePlus2, ListPlus, Loader2, File as FileIcon, X, ExternalLink } from 'lucide-react';
 import Papa from 'papaparse';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +65,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
                 <TableHead>VIN</TableHead>
                 <TableHead>Stock #</TableHead>
                 <TableHead>Condition</TableHead>
+                <TableHead>Link</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -77,6 +78,13 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
                   <TableCell>{vehicle.vin}</TableCell>
                   <TableCell>{vehicle.stock_number}</TableCell>
                   <TableCell>{vehicle.condition}</TableCell>
+                  <TableCell>
+                    {vehicle.listing_link && vehicle.listing_link !== '#' ? (
+                      <a href={vehicle.listing_link} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex justify-center">
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    ) : null}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
