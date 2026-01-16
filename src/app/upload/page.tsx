@@ -113,11 +113,11 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[600px] border rounded-md overflow-auto">
+        <div className="relative h-[600px] border rounded-md overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 bg-muted">
+            <TableHeader className="sticky top-0 bg-muted z-10">
               <TableRow>
-                <TableHead>S.No.</TableHead>
+                <TableHead className="sticky left-0 bg-muted">S.No.</TableHead>
                 <TableHead>Make</TableHead>
                 <TableHead>Model</TableHead>
                 <TableHead>Year</TableHead>
@@ -132,7 +132,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
             <TableBody>
               {currentVehicles.map((vehicle, index) => (
                 <TableRow key={startIndex + index}>
-                  <TableCell>{startIndex + index + 1}</TableCell>
+                  <TableCell className="sticky left-0 bg-card">{startIndex + index + 1}</TableCell>
                   <TableCell>{vehicle.make}</TableCell>
                   <TableCell>{vehicle.model}</TableCell>
                   <TableCell>{vehicle.year}</TableCell>
