@@ -62,6 +62,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
                 <TableHead>Model</TableHead>
                 <TableHead>Year</TableHead>
                 <TableHead>Price</TableHead>
+                <TableHead>Mileage</TableHead>
                 <TableHead>VIN</TableHead>
                 <TableHead>Stock #</TableHead>
                 <TableHead>Condition</TableHead>
@@ -75,6 +76,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
                   <TableCell>{vehicle.model}</TableCell>
                   <TableCell>{vehicle.year}</TableCell>
                   <TableCell>{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(vehicle.price)}</TableCell>
+                  <TableCell>{vehicle.mileage.toLocaleString()} km</TableCell>
                   <TableCell>{vehicle.vin}</TableCell>
                   <TableCell>{vehicle.stock_number}</TableCell>
                   <TableCell>{vehicle.condition}</TableCell>
