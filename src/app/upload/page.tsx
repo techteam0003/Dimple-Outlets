@@ -172,7 +172,7 @@ function FileUploadArea({ onDataParsed }: { onDataParsed: (data: LocalVehicle[])
       stock_number: v.stock_number || `SN${Date.now()}${Math.random()}`,
       features: (typeof v.features === 'string' && v.features) ? v.features.split(',').map(f => f.trim()) : [],
       trim: v.trim || 'Base',
-      mileage: parseInt(v.mileage, 10) || 0,
+      mileage: parseInt(String(v.mileage || '0').replace(/[^0-9]/g, ''), 10) || 0,
       transmission: (v.transmission as Vehicle['transmission']) || 'Automatic',
       fuel_type: (v.fuel_type as Vehicle['fuel_type']) || 'Gasoline',
       body_type: (v.body_type as Vehicle['body_type']) || 'Sedan',
@@ -306,11 +306,11 @@ function ManualEntryForm({ onVehicleAdded }: { onVehicleAdded: (vehicle: LocalVe
                 model,
                 year,
                 price: Number(formData.get("price")) || 0,
+                mileage: Number(formData.get("mileage")) || 0,
                 vin: (formData.get("vin") as string) || `VIN${Date.now()}`,
                 stock_number: (formData.get("stock_number") as string) || `SN${Date.now()}`,
                 features: formData.get("features")?.toString().split(',').map(f => f.trim()) || [],
                 trim: 'Base',
-                mileage: 0,
                 transmission: 'Automatic',
                 fuel_type: 'Gasoline',
                 body_type: 'Sedan',
@@ -359,6 +359,10 @@ function ManualEntryForm({ onVehicleAdded }: { onVehicleAdded: (vehicle: LocalVe
             <div className="space-y-2">
                 <Label htmlFor="price">Price</Label>
                 <Input id="price" name="price" type="number" placeholder="e.g., 25000" />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="mileage">Mileage (km)</Label>
+                <Input id="mileage" name="mileage" type="number" placeholder="e.g., 50000" />
             </div>
              <div className="space-y-2">
                 <Label htmlFor="vin">VIN</Label>
