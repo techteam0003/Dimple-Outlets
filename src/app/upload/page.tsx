@@ -58,6 +58,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
           <Table>
             <TableHeader className="sticky top-0 bg-muted">
               <TableRow>
+                <TableHead>S.No.</TableHead>
                 <TableHead>Make</TableHead>
                 <TableHead>Model</TableHead>
                 <TableHead>Year</TableHead>
@@ -72,6 +73,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
             <TableBody>
               {currentVehicles.map((vehicle, index) => (
                 <TableRow key={startIndex + index}>
+                  <TableCell>{startIndex + index + 1}</TableCell>
                   <TableCell>{vehicle.make}</TableCell>
                   <TableCell>{vehicle.model}</TableCell>
                   <TableCell>{vehicle.year}</TableCell>
