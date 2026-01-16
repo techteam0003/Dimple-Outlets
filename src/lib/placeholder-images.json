@@ -1,3 +1,70 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "sedan-1",
+      "description": "A modern silver sedan parked in a city.",
+      "imageUrl": "https://images.unsplash.com/photo-1758223724963-5c4f5ef0ce60?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxzaWx2ZXIlMjBzZWRhbnxlbnwwfHx8fDE3Njg1MTE5NTh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "silver sedan"
+    },
+    {
+      "id": "suv-1",
+      "description": "A white SUV on a scenic mountain road.",
+      "imageUrl": "https://images.unsplash.com/photo-1684849311731-eb8293657d7e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHx3aGl0ZSUyMHN1dnxlbnwwfHx8fDE3Njg1NTY1MjB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "white suv"
+    },
+    {
+      "id": "truck-1",
+      "description": "A red pickup truck in a rural setting.",
+      "imageUrl": "https://images.unsplash.com/photo-1601483524308-5de30a5d47b3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxyZWQlMjB0cnVja3xlbnwwfHx8fDE3Njg1NTgxMzF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "red truck"
+    },
+    {
+      "id": "coupe-1",
+      "description": "A blue sports coupe on a race track.",
+      "imageUrl": "https://images.unsplash.com/photo-1709620261784-ce125d59ee0a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxibHVlJTIwY291cGV8ZW58MHx8fHwxNzY4NTU4MTMxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "blue coupe"
+    },
+    {
+      "id": "van-1",
+      "description": "A grey minivan parked in a suburban driveway.",
+      "imageUrl": "https://images.unsplash.com/photo-1600195751261-88986ffe4a85?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxncmV5JTIwdmFufGVufDB8fHx8MTc2ODU1ODEzMXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "grey van"
+    },
+    {
+      "id": "hatchback-1",
+      "description": "A yellow hatchback in an urban environment.",
+      "imageUrl": "https://images.unsplash.com/photo-1759377104239-660a8c59638b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHx5ZWxsb3clMjBoYXRjaGJhY2t8ZW58MHx8fHwxNzY4NTU4MTMxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "yellow hatchback"
+    },
+    {
+      "id": "convertible-1",
+      "description": "A black convertible with the top down on a coastal highway.",
+      "imageUrl": "https://images.unsplash.com/photo-1689041570976-0e31c2e8173a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxibGFjayUyMGNvbnZlcnRpYmxlfGVufDB8fHx8MTc2ODU1ODEzMXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "black convertible"
+    },
+    {
+      "id": "sedan-2",
+      "description": "A modern black sedan parked in a city.",
+      "imageUrl": "https://images.unsplash.com/photo-1763789381177-cd8a04aaa2ef?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxibGFjayUyMHNlZGFufGVufDB8fHx8MTc2ODUxNTA2NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "black sedan"
+    },
+    {
+      "id": "suv-2",
+      "description": "A black SUV on a scenic mountain road.",
+      "imageUrl": "https://images.unsplash.com/photo-1627140290942-7c8f9f56e870?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxibGFjayUyMHN1dnxlbnwwfHx8fDE3Njg1MDEwNzB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "black suv"
+    },
+    {
+      "id": "truck-2",
+      "description": "A blue pickup truck in a rural setting.",
+      "imageUrl": "https://images.unsplash.com/photo-1658371776049-6cd0d711ef96?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxibHVlJTIwdHJ1Y2t8ZW58MHx8fHwxNzY4NTU4MTMxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "blue truck"
+    },
+    {
+      "id": "fallback",
+      "description": "Photos coming soon placeholder.",
+      "imageUrl": "https://images.unsplash.com/photo-1597904721546-e19190d60bb5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYXIlMjBwbGFjZWhvbGRlcnxlbnwwfHx8fDE3Njg1NTgxMzF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "car placeholder"
+    }
+  ]
 }
