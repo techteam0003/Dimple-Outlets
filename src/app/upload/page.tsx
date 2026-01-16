@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useRef, FormEvent } from 'react';
-import { useFormStatus } from 'react-dom';
 import { FileUp, FilePlus2, ListPlus, Loader2, File as FileIcon, X } from 'lucide-react';
+import Papa from 'papaparse';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -14,11 +14,23 @@ import { useFirestore, useUser } from '@/firebase';
 import { addVehicle, addVehicles } from '@/lib/vehicle-actions';
 import { Vehicle } from '@/types';
 
-function SubmitButton({ buttonText, isSubmitting }: { buttonText: string, isSubmitting: boolean }) {
+type UploadStatus = 'idle' | 'parsing' | 'uploading' | 'success' | 'error';
+
+function SubmitButton({ uploadStatus }: { uploadStatus: UploadStatus }) {
+  const isSubmitting = uploadStatus === 'parsing' || uploadStatus === 'uploading';
+
+  const buttonText: Record<UploadStatus, string> = {
+    idle: 'Import Data',
+    parsing: 'Parsing file...',
+    uploading: 'Uploading to database...',
+    success: 'Import Successful',
+    error: 'Import Failed',
+  };
+
   return (
     <Button type="submit" disabled={isSubmitting}>
       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-      {buttonText}
+      {buttonText[uploadStatus]}
     </Button>
   );
 }
@@ -28,17 +40,17 @@ function FileUploadArea() {
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
   const firestore = useFirestore();
   const { user } = useUser();
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      if (!file.type.includes('json') && !file.name.endsWith('.json')) {
+      if (!file.type.includes('json') && !file.name.endsWith('.json') && !file.type.includes('csv') && !file.name.endsWith('.csv')) {
         toast({
             title: 'Invalid File Type',
-            description: "Only JSON files are supported for now.",
+            description: "Only JSON and CSV files are supported.",
             variant: 'destructive',
         });
         setSelectedFile(null);
@@ -46,8 +58,40 @@ function FileUploadArea() {
         return;
       }
       setSelectedFile(file);
+      setUploadStatus('idle');
     }
   };
+
+  const normalizeVehicleData = (data: any[]): Omit<Vehicle, 'id' | 'creatorId'>[] => {
+    return data.map(v => ({
+      make: v.make || 'Unknown',
+      model: v.model || 'Unknown',
+      year: parseInt(v.year, 10) || new Date().getFullYear(),
+      price: parseFloat(v.price) || 0,
+      vin: v.vin || `VIN${Date.now()}${Math.random()}`,
+      stock_number: v.stock_number || `SN${Date.now()}${Math.random()}`,
+      features: (typeof v.features === 'string' && v.features) ? v.features.split(',').map(f => f.trim()) : [],
+      trim: v.trim || 'Base',
+      mileage: parseInt(v.mileage, 10) || 0,
+      transmission: (v.transmission as Vehicle['transmission']) || 'Automatic',
+      fuel_type: (v.fuel_type as Vehicle['fuel_type']) || 'Gasoline',
+      body_type: (v.body_type as Vehicle['body_type']) || 'Sedan',
+      drivetrain: (v.drivetrain as Vehicle['drivetrain']) || 'FWD',
+      color: v.color || 'Black',
+      engine_cylinders: parseInt(v.engine_cylinders, 10) || 4,
+      engine_displacement: v.engine_displacement || '2.0L',
+      condition: (v.condition as Vehicle['condition']) || 'Used',
+      listing_link: v.listing_link || '#',
+      carfax_link: v.carfax_link || null,
+      dealer_name: v.dealer_name || 'DriveYard',
+      province: v.province || 'Ontario',
+      status: (v.status as Vehicle['status']) || 'Active',
+      created_at: v.created_at || new Date().toISOString(),
+      last_seen: v.last_seen || new Date().toISOString(),
+      image_url: v.image_url || 'https://picsum.photos/seed/fallback/600/400',
+      image_hint: v.image_hint || 'car placeholder',
+    }));
+  }
 
   const handleImport = async (e: FormEvent) => {
     e.preventDefault();
@@ -60,57 +104,48 @@ function FileUploadArea() {
       return;
     }
 
-    setIsSubmitting(true);
+    setUploadStatus('parsing');
     try {
-      const text = await selectedFile.text();
-      const vehiclesFromFile: Partial<Vehicle>[] = JSON.parse(text);
-
+        let vehiclesFromFile: any[] = [];
+        if (selectedFile.type.includes('json') || selectedFile.name.endsWith('.json')) {
+            const text = await selectedFile.text();
+            vehiclesFromFile = JSON.parse(text);
+        } else if (selectedFile.type.includes('csv') || selectedFile.name.endsWith('.csv')) {
+            vehiclesFromFile = await new Promise((resolve, reject) => {
+                Papa.parse(selectedFile, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: (results) => resolve(results.data),
+                    error: (error) => reject(error),
+                });
+            });
+        }
+        
       if (!Array.isArray(vehiclesFromFile)) {
-        throw new Error("Invalid JSON format. Expected an array of vehicles.");
+        throw new Error("Invalid file format. Expected an array of vehicles.");
       }
 
-      const newVehicles: Omit<Vehicle, 'id' | 'creatorId'>[] = vehiclesFromFile.map(v => ({
-        make: v.make || 'Unknown',
-        model: v.model || 'Unknown',
-        year: v.year || new Date().getFullYear(),
-        price: v.price || 0,
-        vin: v.vin || `VIN${Date.now()}`,
-        stock_number: v.stock_number || `SN${Date.now()}`,
-        features: v.features || [],
-        trim: v.trim || 'Base',
-        mileage: v.mileage || 0,
-        transmission: v.transmission || 'Automatic',
-        fuel_type: v.fuel_type || 'Gasoline',
-        body_type: v.body_type || 'Sedan',
-        drivetrain: v.drivetrain || 'FWD',
-        color: v.color || 'Black',
-        engine_cylinders: v.engine_cylinders || 4,
-        engine_displacement: v.engine_displacement || '2.0L',
-        condition: v.condition || 'Used',
-        listing_link: v.listing_link || '#',
-        carfax_link: v.carfax_link || null,
-        dealer_name: v.dealer_name || 'DriveYard',
-        province: v.province || 'Ontario',
-        status: v.status || 'Active',
-        created_at: v.created_at || new Date().toISOString(),
-        last_seen: v.last_seen || new Date().toISOString(),
-        image_url: v.image_url || 'https://picsum.photos/seed/fallback/600/400',
-        image_hint: v.image_hint || 'car placeholder',
-      }));
+      const newVehicles = normalizeVehicleData(vehiclesFromFile);
 
+      setUploadStatus('uploading');
       await addVehicles(firestore, user.uid, newVehicles);
       
+      setUploadStatus('success');
       toast({
         title: 'Success',
         description: `File imported successfully. Added ${newVehicles.length} vehicles.`,
       });
       formRef.current?.reset();
       setSelectedFile(null);
+      
+      // Reset status after a delay
+      setTimeout(() => setUploadStatus('idle'), 3000);
 
     } catch (e: any) {
+      setUploadStatus('error');
       toast({ title: 'Error processing file', description: e.message, variant: 'destructive' });
-    } finally {
-      setIsSubmitting(false);
+      // Reset status after a delay
+      setTimeout(() => setUploadStatus('idle'), 3000);
     }
   };
 
@@ -138,14 +173,14 @@ function FileUploadArea() {
             <div className="flex flex-col items-center justify-center pt-5 pb-6">
                 <FileUp className="w-10 h-10 mb-3 text-muted-foreground" />
                 <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold text-primary">Click to upload</span> or drag and drop</p>
-                <p className="text-xs text-muted-foreground">JSON files only</p>
+                <p className="text-xs text-muted-foreground">JSON or CSV files</p>
             </div>
-            <Input id="dropzone-file" name="dropzone-file" type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".json" />
+            <Input id="dropzone-file" name="dropzone-file" type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".json,.csv" />
             </label>
         </div>
       )}
       <div className="mt-6 flex justify-end">
-        <SubmitButton buttonText="Import Data" isSubmitting={isSubmitting} />
+        <SubmitButton uploadStatus={uploadStatus} />
       </div>
     </form>
   );
@@ -253,7 +288,10 @@ function ManualEntryForm() {
                 <p className="text-xs text-muted-foreground">Separate features with a comma.</p>
             </div>
             <div className="md:col-span-2 flex justify-end">
-                <SubmitButton buttonText="Add Vehicle" isSubmitting={isSubmitting} />
+                 <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Add Vehicle
+                </Button>
             </div>
         </form>
     );
