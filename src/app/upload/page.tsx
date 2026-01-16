@@ -113,7 +113,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollArea className="h-[600px] border rounded-md">
+        <div className="h-[600px] border rounded-md overflow-auto">
           <Table>
             <TableHeader className="sticky top-0 bg-muted">
               <TableRow>
@@ -152,7 +152,7 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
               ))}
             </TableBody>
           </Table>
-        </ScrollArea>
+        </div>
       </CardContent>
       <CardFooter className="flex items-center justify-between">
          <p className="text-sm text-muted-foreground">
