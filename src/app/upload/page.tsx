@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useRef, FormEvent } from 'react';
+import { useState, useRef, FormEvent, useEffect } from 'react';
 import { FileUp, FilePlus2, ListPlus, Loader2, File as FileIcon, X } from 'lucide-react';
 import Papa from 'papaparse';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,24 +21,40 @@ type UploadStatus = 'idle' | 'parsing' | 'success' | 'error';
 
 // This component will display the parsed data in a table
 function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 100;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [vehicles]);
+
   if (vehicles.length === 0) {
     return null;
   }
 
-  const PREVIEW_COUNT = 100;
+  const totalPages = Math.ceil(vehicles.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const currentVehicles = vehicles.slice(startIndex, endIndex);
+
+  const goToNextPage = () => {
+    setCurrentPage((page) => Math.min(page + 1, totalPages));
+  };
+
+  const goToPreviousPage = () => {
+    setCurrentPage((page) => Math.max(page - 1, 1));
+  };
 
   return (
     <Card className="mt-8">
       <CardHeader>
         <CardTitle>Data Preview</CardTitle>
         <CardDescription>
-          {vehicles.length > PREVIEW_COUNT
-            ? `Showing the first ${PREVIEW_COUNT} of ${vehicles.length} records.`
-            : `Showing ${vehicles.length} records.`}
+          Showing {startIndex + 1}-{Math.min(endIndex, vehicles.length)} of {vehicles.length} records.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollArea className="h-[500px] border rounded-md">
+        <ScrollArea className="h-[600px] border rounded-md">
           <Table>
             <TableHeader className="sticky top-0 bg-muted">
               <TableRow>
@@ -52,8 +68,8 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {vehicles.slice(0, PREVIEW_COUNT).map((vehicle, index) => (
-                <TableRow key={index}>
+              {currentVehicles.map((vehicle, index) => (
+                <TableRow key={startIndex + index}>
                   <TableCell>{vehicle.make}</TableCell>
                   <TableCell>{vehicle.model}</TableCell>
                   <TableCell>{vehicle.year}</TableCell>
@@ -67,6 +83,27 @@ function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
           </Table>
         </ScrollArea>
       </CardContent>
+      <CardFooter className="flex items-center justify-between">
+         <p className="text-sm text-muted-foreground">
+            Page {currentPage} of {totalPages}
+          </p>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={goToPreviousPage}
+            disabled={currentPage === 1}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            onClick={goToNextPage}
+            disabled={currentPage === totalPages}
+          >
+            Next
+          </Button>
+        </div>
+      </CardFooter>
     </Card>
   );
 }
