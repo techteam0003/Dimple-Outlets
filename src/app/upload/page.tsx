@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useEffect, useRef, useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { FileUp, FilePlus2, ListPlus, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +24,7 @@ function SubmitButton({ buttonText }: { buttonText: string }) {
 }
 
 function FileUploadArea() {
-  const [state, dispatch] = useFormState(importDataAction, { message: null, error: null, success: false });
+  const [state, dispatch] = useActionState(importDataAction, { message: null, error: null, success: false });
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   
@@ -61,7 +61,7 @@ function FileUploadArea() {
 }
 
 function ManualEntryForm() {
-    const [state, formAction] = useFormState(addVehicleAction, { message: null, error: null, success: false });
+    const [state, formAction] = useActionState(addVehicleAction, { message: null, error: null, success: false });
     const { toast } = useToast();
     const formRef = useRef<HTMLFormElement>(null);
 
