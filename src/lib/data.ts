@@ -1,8 +1,9 @@
+
 import 'server-only';
 import type { Vehicle, VehicleFilters } from '@/types';
 import { PlaceHolderImages } from './placeholder-images';
 
-const vehicles: Vehicle[] = [
+let vehicles: Vehicle[] = [
   {
     id: 1,
     vin: "1G1FY1EJO",
@@ -353,6 +354,29 @@ const vehicles: Vehicle[] = [
   }
 ];
 
+export const addVehicle = (vehicle: Omit<Vehicle, 'id'>): Vehicle => {
+  const newId = vehicles.length > 0 ? Math.max(...vehicles.map(v => v.id)) + 1 : 1;
+  const newVehicle: Vehicle = {
+    id: newId,
+    ...vehicle,
+  };
+  vehicles.unshift(newVehicle);
+  return newVehicle;
+};
+
+export const addVehicles = (newVehiclesData: Omit<Vehicle, 'id'>[]): Vehicle[] => {
+  let maxId = vehicles.length > 0 ? Math.max(...vehicles.map(v => v.id)) : 0;
+  const vehiclesToAdd: Vehicle[] = newVehiclesData.map((vehicleData) => {
+    maxId++;
+    return {
+      id: maxId,
+      ...vehicleData,
+    };
+  });
+  vehicles.unshift(...vehiclesToAdd);
+  return vehiclesToAdd;
+};
+
 
 export const getVehicles = async (filters: VehicleFilters): Promise<Vehicle[]> => {
   let filteredVehicles = vehicles;
@@ -468,3 +492,5 @@ export const getFilterOptions = async () => {
     mileages: { min: Math.min(...mileages), max: Math.max(...mileages) },
   };
 };
+
+    
