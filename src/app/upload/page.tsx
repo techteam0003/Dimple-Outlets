@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useRef, FormEvent, useEffect } from 'react';
+import { useState, useRef, FormEvent, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { FileUp, FilePlus2, ListPlus, Loader2, File as FileIcon, X, ExternalLink } from 'lucide-react';
 import Papa from 'papaparse';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,11 +14,69 @@ import { useToast } from '@/hooks/use-toast';
 import { Vehicle } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Sidebar, SidebarInset } from '@/components/ui/sidebar';
+import FilterSidebar from '@/components/filter-sidebar';
 
 
 type LocalVehicle = Omit<Vehicle, 'id' | 'creatorId'>;
 
 type UploadStatus = 'idle' | 'parsing' | 'success' | 'error';
+
+const getFilterOptions = (vehicles: LocalVehicle[]) => {
+  if (!vehicles || vehicles.length === 0) {
+    return {
+      makes: [],
+      models: {},
+      trims: {},
+      provinces: [],
+      bodyTypes: [],
+      years: { min: new Date().getFullYear() - 10, max: new Date().getFullYear() },
+      prices: { min: 0, max: 200000 },
+      mileages: { min: 0, max: 300000 },
+    };
+  }
+
+  const makes = [...new Set(vehicles.map(v => v.make))].sort();
+  const modelsByMake: { [key: string]: string[] } = {};
+  vehicles.forEach(v => {
+    if (!modelsByMake[v.make]) {
+      modelsByMake[v.make] = [];
+    }
+    if (!modelsByMake[v.make].includes(v.model)) {
+      modelsByMake[v.make].push(v.model);
+    }
+  });
+  Object.keys(modelsByMake).forEach(make => modelsByMake[make].sort());
+
+  const trimsByModel: { [key: string]: string[] } = {};
+  vehicles.forEach(v => {
+    if (!trimsByModel[v.model]) {
+      trimsByModel[v.model] = [];
+    }
+    if (v.trim && !trimsByModel[v.model].includes(v.trim)) {
+      trimsByModel[v.model].push(v.trim);
+    }
+  });
+  Object.keys(trimsByModel).forEach(model => trimsByModel[model].sort());
+
+  const provinces = [...new Set(vehicles.map(v => v.province))].sort();
+  const bodyTypes = [...new Set(vehicles.map(v => v.body_type))].sort();
+
+  const years = vehicles.map(v => v.year).filter(Boolean);
+  const prices = vehicles.map(v => v.price).filter(Boolean);
+  const mileages = vehicles.map(v => v.mileage).filter(Boolean);
+
+  return {
+    makes,
+    models: modelsByMake,
+    trims: trimsByModel,
+    provinces,
+    bodyTypes,
+    years: { min: years.length ? Math.min(...years) : 0, max: years.length ? Math.max(...years) : 0 },
+    prices: { min: prices.length ? Math.min(...prices) : 0, max: prices.length ? Math.max(...prices) : 0 },
+    mileages: { min: mileages.length ? Math.min(...mileages) : 0, max: mileages.length ? Math.max(...mileages) : 0 },
+  };
+};
 
 // This component will display the parsed data in a table
 function VehicleDataTable({ vehicles }: { vehicles: LocalVehicle[] }) {
@@ -264,7 +323,7 @@ function FileUploadArea({ onDataParsed }: { onDataParsed: (data: LocalVehicle[])
         </div>
       ) : (
         <div className="flex items-center justify-center w-full">
-            <label htmlFor="dropzone-file" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted/50 transition-colors">
+            <label htmlFor="dropzone-file" className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted/50 transition-colors">
             <div className="flex flex-col items-center justify-center pt-5 pb-6">
                 <FileUp className="w-10 h-10 mb-3 text-muted-foreground" />
                 <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold text-primary">Click to upload</span> or drag and drop</p>
@@ -391,7 +450,8 @@ function ManualEntryForm({ onVehicleAdded }: { onVehicleAdded: (vehicle: LocalVe
 
 export default function UploadPage() {
   const [vehicles, setVehicles] = useState<LocalVehicle[]>([]);
-  
+  const searchParams = useSearchParams();
+
   const handleDataParsed = (data: LocalVehicle[]) => {
     setVehicles(data);
   };
@@ -400,52 +460,151 @@ export default function UploadPage() {
     setVehicles(prevVehicles => [vehicle, ...prevVehicles]);
   };
 
+  const filterOptions = useMemo(() => getFilterOptions(vehicles), [vehicles]);
+
+  const filteredAndSortedVehicles = useMemo(() => {
+    let filtered = [...vehicles];
+
+    const make = searchParams.get('make');
+    if (make) filtered = filtered.filter(v => v.make === make);
+    
+    const model = searchParams.get('model');
+    if (model) filtered = filtered.filter(v => v.model === model);
+    
+    const trim = searchParams.get('trim');
+    if (trim) filtered = filtered.filter(v => v.trim === trim);
+    
+    const transmission = searchParams.get('transmission');
+    if (transmission) filtered = filtered.filter(v => v.transmission === transmission);
+    
+    const fuelType = searchParams.get('fuelType');
+    if (fuelType) filtered = filtered.filter(v => v.fuel_type === fuelType);
+    
+    const bodyType = searchParams.get('bodyType');
+    if (bodyType) filtered = filtered.filter(v => v.body_type === bodyType);
+    
+    const drivetrain = searchParams.get('drivetrain');
+    if (drivetrain) filtered = filtered.filter(v => v.drivetrain === drivetrain);
+    
+    const condition = searchParams.get('condition');
+    if (condition) filtered = filtered.filter(v => v.condition === condition);
+    
+    const province = searchParams.get('province');
+    if (province) filtered = filtered.filter(v => v.province === province);
+
+    const minYear = searchParams.get('minYear');
+    if (minYear) filtered = filtered.filter(v => v.year >= parseInt(minYear));
+    
+    const maxYear = searchParams.get('maxYear');
+    if (maxYear) filtered = filtered.filter(v => v.year <= parseInt(maxYear));
+
+    const minPrice = searchParams.get('minPrice');
+    if (minPrice) filtered = filtered.filter(v => v.price >= parseInt(minPrice));
+    
+    const maxPrice = searchParams.get('maxPrice');
+    if (maxPrice) filtered = filtered.filter(v => v.price <= parseInt(maxPrice));
+
+    const minMileage = searchParams.get('minMileage');
+    if (minMileage) filtered = filtered.filter(v => v.mileage >= parseInt(minMileage));
+    
+    const maxMileage = searchParams.get('maxMileage');
+    if (maxMileage) filtered = filtered.filter(v => v.mileage <= parseInt(maxMileage));
+
+    const search = searchParams.get('search');
+    if (search) {
+      const lowercasedSearch = search.toLowerCase();
+      filtered = filtered.filter(v => 
+        v.make.toLowerCase().includes(lowercasedSearch) ||
+        v.model.toLowerCase().includes(lowercasedSearch) ||
+        v.vin.toLowerCase().includes(lowercasedSearch) ||
+        String(v.year).includes(lowercasedSearch)
+      );
+    }
+    
+    const sortBy = searchParams.get('sortBy') || 'newest';
+    switch (sortBy) {
+        case 'price-asc':
+            filtered.sort((a, b) => a.price - b.price);
+            break;
+        case 'price-desc':
+            filtered.sort((a, b) => b.price - a.price);
+            break;
+        case 'mileage-asc':
+            filtered.sort((a, b) => a.mileage - b.mileage);
+            break;
+        case 'year-desc':
+            filtered.sort((a, b) => b.year - a.year);
+            break;
+        case 'newest':
+        default:
+            filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+            break;
+    }
+
+    return filtered;
+  }, [vehicles, searchParams]);
+
   return (
     <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="text-center mb-8">
-            <h1 className="text-3xl font-headline font-bold tracking-tight sm:text-4xl">
-                Upload Inventory
-            </h1>
-            <p className="mt-2 text-lg text-muted-foreground">
-                Add vehicles to your inventory by uploading a file or entering details manually.
-            </p>
-        </div>
-        <Tabs defaultValue="file" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="file"><FilePlus2 className="w-4 h-4 mr-2" />File Upload</TabsTrigger>
-            <TabsTrigger value="manual"><ListPlus className="w-4 h-4 mr-2" />Manual Entry</TabsTrigger>
-          </TabsList>
-          <TabsContent value="file">
-            <Card>
-              <CardHeader>
-                <CardTitle>Upload a file</CardTitle>
-                <CardDescription>
-                    Drag and drop your inventory file here or click to select a file. Data will be shown in a table below for preview.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FileUploadArea onDataParsed={handleDataParsed} />
-              </CardContent>
-            </Card>
-          </TabsContent>
-          <TabsContent value="manual">
-            <Card>
-              <CardHeader>
-                <CardTitle>Add a single vehicle</CardTitle>
-                <CardDescription>
-                    Fill out the form below to add a new vehicle to the preview table.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ManualEntryForm onVehicleAdded={handleVehicleAdded} />
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+      <div className="flex">
+        <Sidebar className="w-full md:w-64 lg:w-72">
+          <FilterSidebar
+            makes={filterOptions.makes}
+            models={filterOptions.models}
+            trims={filterOptions.trims}
+            provinces={filterOptions.provinces}
+            bodyTypes={filterOptions.bodyTypes}
+            yearRange={[filterOptions.years.min, filterOptions.years.max]}
+            priceRange={[filterOptions.prices.min, filterOptions.prices.max]}
+            mileageRange={[filterOptions.mileages.min, filterOptions.mileages.max]}
+          />
+        </Sidebar>
+        <SidebarInset className="flex-1">
+          <div className="max-w-7xl mx-auto">
+            <div className="text-center mb-8">
+                <h1 className="text-3xl font-headline font-bold tracking-tight sm:text-4xl">
+                    Upload Inventory
+                </h1>
+                <p className="mt-2 text-lg text-muted-foreground">
+                    Add vehicles to your inventory by uploading a file or entering details manually.
+                </p>
+            </div>
+            <Tabs defaultValue="file" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="file"><FilePlus2 className="w-4 h-4 mr-2" />File Upload</TabsTrigger>
+                <TabsTrigger value="manual"><ListPlus className="w-4 h-4 mr-2" />Manual Entry</TabsTrigger>
+              </TabsList>
+              <TabsContent value="file">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Upload a file</CardTitle>
+                    <CardDescription>
+                        Drag and drop your inventory file here or click to select a file. Data will be shown in a table below for preview.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <FileUploadArea onDataParsed={handleDataParsed} />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              <TabsContent value="manual">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Add a single vehicle</CardTitle>
+                    <CardDescription>
+                        Fill out the form below to add a new vehicle to the preview table.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ManualEntryForm onVehicleAdded={handleVehicleAdded} />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
 
-        <VehicleDataTable vehicles={vehicles} />
-
+            <VehicleDataTable vehicles={filteredAndSortedVehicles} />
+          </div>
+        </SidebarInset>
       </div>
     </div>
   );
