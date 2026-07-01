@@ -1,9 +1,21 @@
-import { getAllVehicles } from "@/lib/data";
-import InventoryReportClient from "@/components/inventory-report-client";
-import { LineChart } from "lucide-react";
+'use client';
 
-export default async function ReportPage() {
-    const vehicles = await getAllVehicles();
+import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import InventoryReportClient from "@/components/inventory-report-client";
+import { LineChart, Loader2 } from "lucide-react";
+import type { Vehicle } from '@/types';
+
+export default function ReportPage() {
+    const firestore = useFirestore();
+    
+    // Memoize the query for all vehicles in the inventory
+    const vehiclesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'vehicles');
+    }, [firestore]);
+
+    const { data: vehicles, isLoading } = useCollection<Vehicle>(vehiclesQuery);
     
     return (
         <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8">
@@ -19,7 +31,15 @@ export default async function ReportPage() {
                         Leverage AI to uncover sales patterns and optimize your vehicle inventory.
                     </p>
                 </div>
-                <InventoryReportClient vehicles={vehicles} />
+                
+                {isLoading ? (
+                    <div className="flex flex-col items-center justify-center p-12 border rounded-lg bg-card">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+                        <p className="text-muted-foreground">Loading inventory data...</p>
+                    </div>
+                ) : (
+                    <InventoryReportClient vehicles={vehicles || []} />
+                )}
              </div>
         </div>
     );

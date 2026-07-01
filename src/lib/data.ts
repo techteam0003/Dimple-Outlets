@@ -1,7 +1,18 @@
-import type { Vehicle, VehicleFilters } from '@/types';
-import { PlaceHolderImages } from './placeholder-images';
+/**
+ * @fileOverview Data utility functions.
+ * 
+ * Note: Real-time data fetching is primarily handled via Firestore hooks 
+ * (useCollection, useDoc) in the components.
+ */
 
-// This file is now intended for client-side data fetching logic,
-// though most logic has been moved into components via hooks.
-// The mock data has been removed and the app now connects to Firestore.
-// You can add client-side data transformation functions here if needed.
+import type { Vehicle } from '@/types';
+
+/**
+ * Placeholder for any additional data transformation logic needed for vehicles.
+ */
+export const transformVehicleData = (data: any[]): Vehicle[] => {
+  return data.map(v => ({
+    ...v,
+    // Add any specific formatting or cleaning logic here
+  }));
+};
