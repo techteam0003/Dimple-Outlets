@@ -1,14 +1,15 @@
 
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  Car,
-  FileUp,
-  LayoutGrid,
+  LayoutDashboard,
+  Users,
+  FileSpreadsheet,
+  History,
+  FileText,
+  LogOut,
   Menu,
-  LineChart,
-  Info
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,94 +18,88 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { DriveYardLogo } from './icons';
+import { WholesaleLogo } from './icons';
+import { useAuth } from '@/firebase';
 
 const navItems = [
-  { href: '/', label: 'Home', icon: LayoutGrid },
-  { href: '/inventory', label: 'Inventory', icon: Car },
-  { href: '/upload', label: 'Upload', icon: FileUp },
-  { href: '/report', label: 'Analysis Report', icon: LineChart },
-  { href: '/about', label: 'About', icon: Info },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/customers', label: 'Customers', icon: Users },
+  { href: '/import', label: 'Import Excel', icon: FileSpreadsheet },
+  { href: '/collection', label: 'Daily Collection', icon: History },
+  { href: '/reports', label: 'Reports', icon: FileText },
 ];
 
 export default function Header() {
   const pathname = usePathname();
+  const auth = useAuth();
+  const router = useRouter();
 
-  const NavLink = ({
-    href,
-    children,
-  }: {
-    href: string;
-    children: React.ReactNode;
-  }) => (
-    <Link
-      href={href}
-      className={cn(
-        'transition-colors hover:text-foreground/80 font-medium',
-        pathname === href ? 'text-primary' : 'text-foreground/60'
-      )}
-    >
-      {children}
-    </Link>
-  );
+  if (pathname === '/login') return null;
+
+  const handleLogout = async () => {
+    await auth.signOut();
+    router.push('/login');
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center justify-between">
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center space-x-2">
-            <DriveYardLogo className="h-6 w-auto" />
+          <Link href="/dashboard" className="flex items-center space-x-2">
+            <WholesaleLogo className="h-6 w-auto text-primary" />
+            <span className="font-headline font-bold text-xl hidden sm:inline-block">Wholesale<span className="text-primary">Manager</span></span>
           </Link>
           <nav className="hidden md:flex items-center gap-6 text-sm">
             {navItems.map((item) => (
-              <NavLink key={item.href} href={item.href}>
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'transition-colors hover:text-foreground font-medium flex items-center gap-2',
+                  pathname.startsWith(item.href) ? 'text-primary' : 'text-foreground/60'
+                )}
+              >
+                <item.icon className="h-4 w-4" />
                 {item.label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
         </div>
 
-        {/* Mobile Menu */}
-        <div className="md:hidden">
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-foreground/70"
-              >
-                <Menu className="h-5 w-5" />
-                <span className="sr-only">Toggle Menu</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left">
-              <Link href="/" className="mb-8 flex items-center">
-                <DriveYardLogo className="h-6 w-auto" />
-              </Link>
-              <div className="flex flex-col space-y-4">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      'flex items-center gap-3 rounded-md px-3 py-2 text-base font-medium transition-colors',
-                      pathname === item.href
-                        ? 'bg-primary/10 text-primary'
-                        : 'text-muted-foreground hover:bg-muted/50'
-                    )}
-                  >
-                    <item.icon className="h-5 w-5" />
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
-        
-        <div className="hidden md:flex items-center">
-          <Button asChild>
-            <Link href="/inventory">Get Started</Link>
+        <div className="flex items-center gap-4">
+          <div className="md:hidden">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left">
+                <div className="flex flex-col space-y-4 mt-8">
+                  {navItems.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-3 rounded-md px-3 py-2 text-lg font-medium',
+                        pathname.startsWith(item.href) ? 'bg-primary/10 text-primary' : 'text-muted-foreground'
+                      )}
+                    >
+                      <item.icon className="h-5 w-5" />
+                      {item.label}
+                    </Link>
+                  ))}
+                  <Button variant="ghost" className="justify-start gap-3 px-3 h-auto py-2 text-lg" onClick={handleLogout}>
+                    <LogOut className="h-5 w-5" />
+                    Logout
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+          <Button variant="ghost" size="sm" className="hidden md:flex" onClick={handleLogout}>
+            <LogOut className="h-4 w-4 mr-2" />
+            Logout (BK)
           </Button>
         </div>
       </div>

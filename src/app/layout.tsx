@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
@@ -18,8 +19,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: 'DriveYard - Vehicle Inventory Management',
-  description: 'A modern vehicle inventory management system.',
+  title: 'Wholesale Manager - Customer Ledger Software',
+  description: 'Manage your wholesale business customer records, collections, and reports efficiently.',
 };
 
 export default function RootLayout({
@@ -28,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body
         className={cn(
           'min-h-screen bg-background font-body antialiased',
@@ -37,14 +38,12 @@ export default function RootLayout({
         )}
       >
         <FirebaseClientProvider>
-          <SidebarProvider>
-            <div className="flex min-h-screen w-full flex-col">
-              <Header />
-              <main className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col gap-4 md:gap-8">
-                {children}
-              </main>
-            </div>
-          </SidebarProvider>
+          <div className="flex min-h-screen w-full flex-col">
+            <Header />
+            <main className="flex-1">
+              {children}
+            </main>
+          </div>
         </FirebaseClientProvider>
         <Toaster />
       </body>

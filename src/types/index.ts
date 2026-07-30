@@ -1,51 +1,39 @@
-export type Vehicle = {
-  id: string; // Changed to string for Firestore
+
+export type Customer = {
+  id: string;
   creatorId: string;
-  vin: string;
-  make: string;
-  model: string;
-  trim: string;
-  year: number;
-  price: number;
-  mileage: number;
-  transmission: 'Automatic' | 'Manual' | 'CVT';
-  fuel_type: 'Gasoline' | 'Diesel' | 'Hybrid' | 'Electric';
-  body_type: 'Sedan' | 'SUV' | 'Truck' | 'Coupe' | 'Van' | 'Hatchback' | 'Convertible';
-  drivetrain: 'FWD' | 'RWD' | 'AWD' | '4WD';
-  color: string;
-  engine_cylinders: number;
-  engine_displacement: string;
-  stock_number: string;
-  condition: 'New' | 'Used' | 'Certified' | 'Demo';
-  listing_link: string;
-  carfax_link: string | null;
-  dealer_name: string;
-  province: string;
-  status: 'Active' | 'Sold' | 'Pending';
-  created_at: string;
-  last_seen: string;
-  features: string[];
-  image_url: string;
-  image_hint: string;
+  name: string;
+  mobile: string;
+  address: string;
+  openingBalance: number;
+  currentBalance: number;
+  totalReceived: number;
+  totalPending: number;
+  lastTransactionDate: string | null;
+  notes: string;
+  createdAt: string;
 };
 
-export type VehicleFilters = {
-  make?: string;
-  model?: string;
-  trim?: string;
-  transmission?: string;
-  fuelType?: string;
-  bodyType?: string;
-  drivetrain?: string;
-  condition?: string;
-  province?: string;
-  minYear?: string;
-  maxYear?: string;
-  minPrice?: string;
-  maxPrice?: string;
-  minMileage?: string;
-  maxMileage?: string;
-  search?: string;
-  sortBy?: string;
-  view?: 'grid' | 'list';
+export type TransactionType = 'payment' | 'charge';
+
+export type Transaction = {
+  id: string;
+  customerId: string;
+  type: TransactionType;
+  amount: number;
+  date: string;
+  previousBalance: number;
+  newBalance: number;
+  notes: string;
+};
+
+export type DashboardStats = {
+  totalCustomers: number;
+  totalOutstanding: number;
+  totalReceived: number;
+  totalBusiness: number;
+  todayCollection: number;
+  todayPending: number;
+  monthlyCollection: number;
+  monthlyPending: number;
 };

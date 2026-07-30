@@ -1,171 +1,57 @@
+
 {
   "entities": {
-    "Vehicle": {
+    "Customer": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Vehicle",
+      "title": "Customer",
       "type": "object",
-      "description": "Represents a vehicle in the inventory management system.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the vehicle entity."
-        },
-        "creatorId": {
-          "type": "string",
-          "description": "The UID of the user who created the vehicle record."
-        },
-        "vin": {
-          "type": "string",
-          "description": "Vehicle Identification Number."
-        },
-        "make": {
-          "type": "string",
-          "description": "Vehicle manufacturer (e.g., Toyota, Honda, Ford)."
-        },
-        "model": {
-          "type": "string",
-          "description": "Vehicle model (e.g., Camry, Civic, F-150)."
-        },
-        "trim": {
-          "type": "string",
-          "description": "Vehicle trim level (e.g., LE, EX, XLT)."
-        },
-        "year": {
-          "type": "number",
-          "description": "Vehicle model year (e.g., 2020, 2021, 2022)."
-        },
-        "price": {
-          "type": "number",
-          "description": "Vehicle price (numeric value)."
-        },
-        "mileage": {
-          "type": "number",
-          "description": "Vehicle mileage (numeric value)."
-        },
-        "transmission": {
-          "type": "string",
-          "description": "Vehicle transmission type (Automatic, Manual, CVT)."
-        },
-        "fuelType": {
-          "type": "string",
-          "description": "Vehicle fuel type (Gasoline, Diesel, Hybrid, Electric)."
-        },
-        "bodyType": {
-          "type": "string",
-          "description": "Vehicle body type (Sedan, SUV, Truck, Coupe, etc.)."
-        },
-        "drivetrain": {
-          "type": "string",
-          "description": "Vehicle drivetrain (FWD, RWD, AWD, 4WD)."
-        },
-        "color": {
-          "type": "string",
-          "description": "Vehicle exterior color."
-        },
-        "engineCylinders": {
-          "type": "number",
-          "description": "Number of engine cylinders (4, 6, 8, etc.)."
-        },
-        "engineDisplacement": {
-          "type": "string",
-          "description": "Engine displacement (e.g., 2.5L, 3.5L)."
-        },
-        "stockNumber": {
-          "type": "string",
-          "description": "Dealer stock number."
-        },
-        "condition": {
-          "type": "string",
-          "description": "Vehicle condition (New, Used, Certified, Demo)."
-        },
-        "listingLink": {
-          "type": "string",
-          "description": "URL to vehicle detail page.",
-          "format": "uri"
-        },
-        "carfaxLink": {
-          "type": "string",
-          "description": "URL to vehicle history report.",
-          "format": "uri"
-        },
-        "dealerName": {
-          "type": "string",
-          "description": "Dealership name."
-        },
-        "province": {
-          "type": "string",
-          "description": "Province where the vehicle is located."
-        },
-        "status": {
-          "type": "string",
-          "description": "Vehicle status (Active, Sold, Pending)."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Date when the vehicle was added to the inventory.",
-          "format": "date-time"
-        },
-        "lastSeen": {
-          "type": "string",
-          "description": "Date when the vehicle information was last updated.",
-          "format": "date-time"
-        },
-        "features": {
-          "type": "string",
-          "description": "Additional features/notes about the vehicle."
-        }
+        "id": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "name": { "type": "string" },
+        "mobile": { "type": "string" },
+        "address": { "type": "string" },
+        "openingBalance": { "type": "number" },
+        "currentBalance": { "type": "number" },
+        "totalReceived": { "type": "number" },
+        "totalPending": { "type": "number" },
+        "lastTransactionDate": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "creatorId",
-        "vin",
-        "make",
-        "model",
-        "year",
-        "price",
-        "mileage",
-        "transmission",
-        "fuelType",
-        "bodyType",
-        "drivetrain",
-        "color",
-        "engineCylinders",
-        "engineDisplacement",
-        "stockNumber",
-        "condition",
-        "dealerName",
-        "province",
-        "status",
-        "createdAt",
-        "lastSeen"
-      ]
+      "required": ["id", "creatorId", "name", "mobile"]
+    },
+    "Transaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Transaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "type": { "type": "string", "enum": ["payment", "charge"] },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "previousBalance": { "type": "number" },
+        "newBalance": { "type": "number" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "customerId", "type", "amount", "date"]
     }
-  },
-  "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
   },
   "firestore": {
     "structure": [
       {
-        "path": "/vehicles/{vehicleId}",
+        "path": "/customers/{customerId}",
         "definition": {
-          "entityName": "Vehicle",
-          "schema": {
-            "$ref": "#/backend/entities/Vehicle"
-          },
-          "description": "Stores vehicle data. Each document represents a vehicle in the inventory.",
-          "params": [
-            {
-              "name": "vehicleId",
-              "description": "The unique identifier for the vehicle."
-            }
-          ]
+          "entityName": "Customer"
+        }
+      },
+      {
+        "path": "/customers/{customerId}/transactions/{transactionId}",
+        "definition": {
+          "entityName": "Transaction"
         }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to optimize for secure and efficient data retrieval in a vehicle inventory management system.  All vehicle data will be stored in a single top-level `vehicles` collection. Authorization is based on path-based ownership. No 'get()' calls are necessary in the security rules, enabling atomic batch operations.  This structure supports the core feature requirements for uploading, filtering, searching, displaying, and analyzing vehicle data.\n\nThe structure supports the required QAPs:\n\n*   **List Operations:**  Storing all vehicle data in the `vehicles` collection supports listing operations with filtering. Security rules can efficiently query the `vehicles` collection.\n*   **Authorization Independence:** The database does not depend on parent attributes; therefore, it follows the principle of authorization independence.\n\nThe single `vehicles` collection simplifies security rules since all documents share the same access requirements."
+    ]
   }
 }
