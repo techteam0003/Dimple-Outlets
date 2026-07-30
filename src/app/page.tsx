@@ -1,165 +1,111 @@
+
 'use client';
 
-import { useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { collection, query, where, orderBy, Query } from 'firebase/firestore';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { Sidebar, SidebarInset } from '@/components/ui/sidebar';
-import FilterSidebar from '@/components/filter-sidebar';
-import VehicleGrid from '@/components/vehicle-grid';
-import type { Vehicle, VehicleFilters } from '@/types';
-import { WithId } from '@/firebase/firestore/use-collection';
+import Link from 'next/link';
+import { ArrowRight, BarChart3, Car, ShieldCheck, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import Image from 'next/image';
 
-const getFilterOptions = (vehicles: WithId<Vehicle>[]) => {
-  if (!vehicles || vehicles.length === 0) {
-    return {
-      makes: [],
-      models: {},
-      trims: {},
-      provinces: [],
-      bodyTypes: [],
-      years: { min: new Date().getFullYear() - 10, max: new Date().getFullYear() },
-      prices: { min: 0, max: 200000 },
-      mileages: { min: 0, max: 300000 },
-    };
-  }
-
-  const makes = [...new Set(vehicles.map(v => v.make))].sort();
-  const modelsByMake: { [key: string]: string[] } = {};
-  vehicles.forEach(v => {
-    if (!modelsByMake[v.make]) {
-      modelsByMake[v.make] = [];
-    }
-    if (!modelsByMake[v.make].includes(v.model)) {
-      modelsByMake[v.make].push(v.model);
-    }
-  });
-  Object.keys(modelsByMake).forEach(make => modelsByMake[make].sort());
-
-  const trimsByModel: { [key: string]: string[] } = {};
-  vehicles.forEach(v => {
-    if (!trimsByModel[v.model]) {
-      trimsByModel[v.model] = [];
-    }
-    if (!trimsByModel[v.model].includes(v.trim)) {
-      trimsByModel[v.model].push(v.trim);
-    }
-  });
-  Object.keys(trimsByModel).forEach(model => trimsByModel[model].sort());
-
-  const provinces = [...new Set(vehicles.map(v => v.province))].sort();
-  const bodyTypes = [...new Set(vehicles.map(v => v.body_type))].sort();
-
-  const years = vehicles.map(v => v.year);
-  const prices = vehicles.map(v => v.price);
-  const mileages = vehicles.map(v => v.mileage);
-
-  return {
-    makes,
-    models: modelsByMake,
-    trims: trimsByModel,
-    provinces,
-    bodyTypes,
-    years: { min: Math.min(...years), max: Math.max(...years) },
-    prices: { min: Math.min(...prices), max: Math.max(...prices) },
-    mileages: { min: Math.min(...mileages), max: Math.max(...mileages) },
-  };
-};
-
-export default function InventoryPage() {
-  const searchParams = useSearchParams();
-  const firestore = useFirestore();
-
-  const filters: VehicleFilters = {
-    make: searchParams.get('make') || undefined,
-    model: searchParams.get('model') || undefined,
-    trim: searchParams.get('trim') || undefined,
-    transmission: searchParams.get('transmission') || undefined,
-    fuelType: searchParams.get('fuelType') || undefined,
-    bodyType: searchParams.get('bodyType') || undefined,
-    drivetrain: searchParams.get('drivetrain') || undefined,
-    condition: searchParams.get('condition') || undefined,
-    province: searchParams.get('province') || undefined,
-    minYear: searchParams.get('minYear') || undefined,
-    maxYear: searchParams.get('maxYear') || undefined,
-    minPrice: searchParams.get('minPrice') || undefined,
-    maxPrice: searchParams.get('maxPrice') || undefined,
-    minMileage: searchParams.get('minMileage') || undefined,
-    maxMileage: searchParams.get('maxMileage') || undefined,
-    search: searchParams.get('search') || undefined,
-    sortBy: searchParams.get('sortBy') || 'newest',
-  };
-
-  const vehiclesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-
-    let q: Query = collection(firestore, 'vehicles');
-    const queryConstraints = [];
-
-    if (filters.make) queryConstraints.push(where('make', '==', filters.make));
-    if (filters.model) queryConstraints.push(where('model', '==', filters.model));
-    if (filters.trim) queryConstraints.push(where('trim', '==', filters.trim));
-    if (filters.province) queryConstraints.push(where('province', '==', filters.province));
-    if (filters.bodyType) queryConstraints.push(where('body_type', '==', filters.bodyType));
-    if (filters.condition) queryConstraints.push(where('condition', '==', filters.condition));
-    if (filters.transmission) queryConstraints.push(where('transmission', '==', filters.transmission));
-    if (filters.fuelType) queryConstraints.push(where('fuel_type', '==', filters.fuelType));
-    if (filters.drivetrain) queryConstraints.push(where('drivetrain', '==', filters.drivetrain));
-    if (filters.minYear) queryConstraints.push(where('year', '>=', parseInt(filters.minYear)));
-    if (filters.maxYear) queryConstraints.push(where('year', '<=', parseInt(filters.maxYear)));
-    if (filters.minPrice) queryConstraints.push(where('price', '>=', parseInt(filters.minPrice)));
-    if (filters.maxPrice) queryConstraints.push(where('price', '<=', parseInt(filters.maxPrice)));
-    if (filters.minMileage) queryConstraints.push(where('mileage', '>=', parseInt(filters.minMileage)));
-    if (filters.maxMileage) queryConstraints.push(where('mileage', '<=', parseInt(filters.maxMileage)));
-    // Note: Firestore does not support case-insensitive search or partial string matching natively.
-    // A more advanced search solution (like Algolia) would be needed for the 'search' filter.
-
-    switch (filters.sortBy) {
-        case 'price-asc':
-            queryConstraints.push(orderBy('price', 'asc'));
-            break;
-        case 'price-desc':
-            queryConstraints.push(orderBy('price', 'desc'));
-            break;
-        case 'mileage-asc':
-            queryConstraints.push(orderBy('mileage', 'asc'));
-            break;
-        case 'year-desc':
-            queryConstraints.push(orderBy('year', 'desc'));
-            break;
-        case 'newest':
-        default:
-            queryConstraints.push(orderBy('created_at', 'desc'));
-            break;
-    }
-
-    return query(q, ...queryConstraints);
-  }, [firestore, JSON.stringify(filters)]); // Deep dependency check
-
-  const { data: vehicles, isLoading } = useCollection<Vehicle>(vehiclesQuery);
-  const { data: allVehicles } = useCollection<Vehicle>(useMemoFirebase(() => firestore ? collection(firestore, 'vehicles') : null, [firestore]));
-
-  const filterOptions = useMemo(() => getFilterOptions(allVehicles || []), [allVehicles]);
-
+export default function LandingPage() {
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="flex">
-        <Sidebar className="w-full md:w-64 lg:w-72">
-          <FilterSidebar
-            makes={filterOptions.makes}
-            models={filterOptions.models}
-            trims={filterOptions.trims}
-            provinces={filterOptions.provinces}
-            bodyTypes={filterOptions.bodyTypes}
-            yearRange={[filterOptions.years.min, filterOptions.years.max]}
-            priceRange={[filterOptions.prices.min, filterOptions.prices.max]}
-            mileageRange={[filterOptions.mileages.min, filterOptions.mileages.max]}
-          />
-        </Sidebar>
-        <SidebarInset className="flex-1">
-          <VehicleGrid vehicles={vehicles || []} totalVehicles={allVehicles?.length || 0} />
-        </SidebarInset>
-      </div>
+    <div className="flex flex-col w-full">
+      {/* Hero Section */}
+      <section className="relative py-20 lg:py-32 overflow-hidden bg-background">
+        <div className="container relative z-10 px-4 mx-auto">
+          <div className="flex flex-wrap items-center -mx-4">
+            <div className="w-full lg:w-1/2 px-4 mb-12 lg:mb-0">
+              <div className="max-w-lg">
+                <h1 className="mb-6 text-5xl lg:text-6xl font-headline font-bold leading-tight">
+                  The Intelligent Way to <span className="text-primary">Manage</span> Your Inventory
+                </h1>
+                <p className="mb-8 text-xl text-muted-foreground">
+                  DriveYard empowers dealerships with AI-driven insights, seamless data imports, and a stunning catalog for your customers.
+                </p>
+                <div className="flex flex-wrap gap-4">
+                  <Button size="lg" asChild>
+                    <Link href="/inventory">
+                      Browse Inventory <ArrowRight className="ml-2 h-5 w-5" />
+                    </Link>
+                  </Button>
+                  <Button size="lg" variant="outline" asChild>
+                    <Link href="/upload">Start Uploading</Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <div className="w-full lg:w-1/2 px-4">
+              <div className="relative aspect-video rounded-2xl overflow-hidden shadow-2xl">
+                <Image
+                  src="https://images.unsplash.com/photo-1550009158-9ebf69173e03?auto=format&fit=crop&q=80&w=1200"
+                  alt="Modern Dealership"
+                  fill
+                  className="object-cover"
+                  data-ai-hint="luxury dealership"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="py-20 bg-muted/30">
+        <div className="container px-4 mx-auto">
+          <div className="max-w-2xl mx-auto mb-16 text-center">
+            <h2 className="mb-4 text-3xl font-headline font-bold">Everything you need to sell faster</h2>
+            <p className="text-lg text-muted-foreground">Streamline your operations with our suite of dealer-focused tools.</p>
+          </div>
+          <div className="grid md:grid-cols-3 gap-8">
+            <Card className="bg-card border-none shadow-sm hover:shadow-md transition-shadow">
+              <CardContent className="pt-8">
+                <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Zap className="h-6 w-6" />
+                </div>
+                <h3 className="mb-3 text-xl font-bold font-headline">Bulk Upload</h3>
+                <p className="text-muted-foreground">
+                  Import thousands of records in seconds via CSV or JSON. Preview and filter data before it goes live.
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="bg-card border-none shadow-sm hover:shadow-md transition-shadow">
+              <CardContent className="pt-8">
+                <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <BarChart3 className="h-6 w-6" />
+                </div>
+                <h3 className="mb-3 text-xl font-bold font-headline">AI Analysis</h3>
+                <p className="text-muted-foreground">
+                  Let Gemini analyze your inventory to find patterns in sales and suggest pricing optimizations.
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="bg-card border-none shadow-sm hover:shadow-md transition-shadow">
+              <CardContent className="pt-8">
+                <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <h3 className="mb-3 text-xl font-bold font-headline">Secure & Fast</h3>
+                <p className="text-muted-foreground">
+                  Built on Firebase for enterprise-grade security and real-time updates across all your devices.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-20 bg-primary text-primary-foreground">
+        <div className="container px-4 mx-auto text-center">
+          <h2 className="mb-6 text-3xl lg:text-4xl font-headline font-bold">Ready to modernize your dealership?</h2>
+          <p className="mb-10 text-xl opacity-90 max-w-xl mx-auto">
+            Join hundreds of dealers using DriveYard to manage their inventory more effectively.
+          </p>
+          <Button size="lg" variant="secondary" asChild className="font-bold">
+            <Link href="/inventory">View Demo Inventory</Link>
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }
