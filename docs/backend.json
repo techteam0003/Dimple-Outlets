@@ -1,8 +1,6 @@
-
 {
   "entities": {
     "Customer": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Customer",
       "type": "object",
       "properties": {
@@ -22,7 +20,6 @@
       "required": ["id", "creatorId", "name", "mobile"]
     },
     "Transaction": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Transaction",
       "type": "object",
       "properties": {
@@ -38,20 +35,17 @@
       "required": ["id", "customerId", "type", "amount", "date"]
     }
   },
+  "auth": {
+    "providers": ["anonymous"]
+  },
   "firestore": {
-    "structure": [
-      {
-        "path": "/customers/{customerId}",
-        "definition": {
-          "entityName": "Customer"
-        }
-      },
-      {
-        "path": "/customers/{customerId}/transactions/{transactionId}",
-        "definition": {
-          "entityName": "Transaction"
-        }
-      }
-    ]
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer profiles and balance summaries"
+    },
+    "/customers/{customerId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Detailed ledger of payments and charges"
+    }
   }
 }

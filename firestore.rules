@@ -1,9 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Grant full read and write access to all documents in the database
-    // for any authenticated user. This provides the 'BK' admin user
-    // with complete control over the wholesale management data.
+    // DriveYard Wholesale Manager - Admin Access
+    // This allows the BK admin user (authenticated via anonymous login)
+    // to have full read/write access to the customer ledger and transactions.
+    
+    match /customers/{customerId} {
+      allow read, write: if request.auth != null;
+      
+      match /transactions/{transactionId} {
+        allow read, write: if request.auth != null;
+      }
+    }
+
+    // Global fallback to allow broad access for authenticated administrative tasks
     match /{document=**} {
       allow read, write: if request.auth != null;
     }
