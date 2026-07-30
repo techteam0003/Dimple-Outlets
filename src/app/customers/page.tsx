@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { collection, query, orderBy, addDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, writeBatch } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import {
   MapPin, 
   Clock,
   Users,
-  SearchCode
+  FileText
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -47,6 +47,7 @@ export default function CustomersPage() {
     mobile: '',
     address: '',
     openingBalance: '',
+    billNumbers: '',
     notes: ''
   });
 
@@ -81,7 +82,11 @@ export default function CustomersPage() {
 
     try {
       const balance = Number(newCustomer.openingBalance) || 0;
-      await addDoc(collection(firestore, 'customers'), {
+      const now = new Date().toISOString();
+      const batch = writeBatch(firestore);
+      const customerRef = doc(collection(firestore, 'customers'));
+
+      batch.set(customerRef, {
         creatorId: user.uid,
         name: newCustomer.name,
         mobile: newCustomer.mobile,
@@ -91,13 +96,33 @@ export default function CustomersPage() {
         totalReceived: 0,
         totalPending: balance,
         notes: newCustomer.notes,
-        createdAt: new Date().toISOString(),
-        lastTransactionDate: null
+        createdAt: now,
+        lastTransactionDate: balance > 0 ? now : null
       });
 
-      toast({ title: "Success", description: "Customer added successfully!" });
+      // If there's an opening balance, create the first transaction record
+      if (balance > 0) {
+        const transRef = doc(collection(firestore, 'customers', customerRef.id, 'transactions'));
+        batch.set(transRef, {
+          customerId: customerRef.id,
+          type: 'charge',
+          amount: balance,
+          amountGiven: balance,
+          cashReceived: 0,
+          billNumbers: newCustomer.billNumbers || '',
+          date: now,
+          previousBalance: 0,
+          newBalance: balance,
+          notes: 'Opening Balance / Initial Entry'
+        });
+      }
+
+      await batch.commit();
+
+      toast({ title: "Success", description: `${newCustomer.name} added successfully!` });
       setIsAddModalOpen(false);
-      setNewCustomer({ name: '', mobile: '', address: '', openingBalance: '', notes: '' });
+      setNewCustomer({ name: '', mobile: '', address: '', openingBalance: '', notes: '', billNumbers: '' });
+      router.push(`/customers/${customerRef.id}`);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
@@ -228,36 +253,49 @@ export default function CustomersPage() {
       <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Create Customer Profile</DialogTitle>
-            <DialogDescription>Add a new customer to your database. You can specify an opening balance if there is existing debt.</DialogDescription>
+            <DialogTitle className="font-headline text-2xl">Create Customer Profile</DialogTitle>
+            <DialogDescription>Add a new customer and record their starting financial state.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input id="name" placeholder="Enter name" value={newCustomer.name} onChange={(e) => setNewCustomer({...newCustomer, name: e.target.value})} />
+                <Label htmlFor="name" className="font-bold">Full Name</Label>
+                <Input id="name" placeholder="Customer Name" value={newCustomer.name} onChange={(e) => setNewCustomer({...newCustomer, name: e.target.value})} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="mobile">Mobile Number</Label>
-                <Input id="mobile" placeholder="10-digit number" value={newCustomer.mobile} onChange={(e) => setNewCustomer({...newCustomer, mobile: e.target.value})} />
+                <Label htmlFor="mobile" className="font-bold">Mobile Number</Label>
+                <Input id="mobile" placeholder="10-digit #" value={newCustomer.mobile} onChange={(e) => setNewCustomer({...newCustomer, mobile: e.target.value})} />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="address">Business Address</Label>
-              <Input id="address" placeholder="Shop #, Market, Area" value={newCustomer.address} onChange={(e) => setNewCustomer({...newCustomer, address: e.target.value})} />
+              <Label htmlFor="address" className="font-bold">Business Address</Label>
+              <Input id="address" placeholder="Market Area, Shop #" value={newCustomer.address} onChange={(e) => setNewCustomer({...newCustomer, address: e.target.value})} />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="balance">Opening Balance (₹)</Label>
-              <Input id="balance" type="number" placeholder="0" value={newCustomer.openingBalance} onChange={(e) => setNewCustomer({...newCustomer, openingBalance: e.target.value})} />
+            
+            <div className="border-t pt-4 mt-2">
+                <h4 className="text-xs font-black uppercase text-primary tracking-widest mb-4">Initial Transaction</h4>
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="balance" className="font-bold">Opening Balance (₹)</Label>
+                        <Input id="balance" type="number" placeholder="0" value={newCustomer.openingBalance} onChange={(e) => setNewCustomer({...newCustomer, openingBalance: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="bills" className="font-bold">Bill Number(s)</Label>
+                        <Input id="bills" placeholder="e.g. 101, 102" value={newCustomer.billNumbers} onChange={(e) => setNewCustomer({...newCustomer, billNumbers: e.target.value})} />
+                    </div>
+                </div>
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="notes">Internal Remarks</Label>
-              <Textarea id="notes" placeholder="Credit terms, specific preferences..." value={newCustomer.notes} onChange={(e) => setNewCustomer({...newCustomer, notes: e.target.value})} />
+              <Label htmlFor="notes" className="font-bold">Internal Remarks</Label>
+              <Textarea id="notes" placeholder="Any specific business terms or notes..." value={newCustomer.notes} onChange={(e) => setNewCustomer({...newCustomer, notes: e.target.value})} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleAddCustomer} className="bg-primary hover:bg-primary/90">Create Customer</Button>
+            <Button onClick={handleAddCustomer} className="bg-primary hover:bg-primary/90 font-bold px-6">
+                Create & View Ledger
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
