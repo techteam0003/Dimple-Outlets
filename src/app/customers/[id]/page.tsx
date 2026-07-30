@@ -2,28 +2,25 @@
 
 import { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, addDoc, updateDoc, increment } from 'firebase/firestore';
+import { doc, collection, query, orderBy, addDoc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
 import { useDoc, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Phone, 
   MapPin, 
-  IndianRupee, 
-  History, 
-  Plus, 
-  Minus, 
   ArrowLeft,
   Calendar,
-  MoreVertical,
   Printer,
-  Share2
+  Share2,
+  Plus,
+  Minus,
+  History,
+  FileText
 } from 'lucide-react';
 import type { Customer, Transaction } from '@/types';
 
@@ -32,9 +29,12 @@ export default function CustomerDetailPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  
   const [isAddingPayment, setIsAddingPayment] = useState(false);
   const [isAddingCharge, setIsAddingCharge] = useState(false);
+  
   const [amount, setAmount] = useState('');
+  const [billNumbers, setBillNumbers] = useState('');
   const [notes, setNotes] = useState('');
 
   const customerRef = useMemoFirebase(() => id ? doc(firestore, 'customers', id as string) : null, [firestore, id]);
@@ -62,13 +62,15 @@ export default function CustomerDetailPage() {
     try {
       const prevBal = customer.currentBalance;
       const newBal = type === 'payment' ? prevBal - val : prevBal + val;
+      const now = new Date().toISOString();
       
       const transRef = collection(firestore, 'customers', customer.id, 'transactions');
       await addDoc(transRef, {
         customerId: customer.id,
         type,
         amount: val,
-        date: new Date().toISOString(),
+        billNumbers,
+        date: now,
         previousBalance: prevBal,
         newBalance: newBal,
         notes
@@ -77,11 +79,12 @@ export default function CustomerDetailPage() {
       await updateDoc(customerRef as any, {
         currentBalance: newBal,
         totalReceived: type === 'payment' ? increment(val) : increment(0),
-        lastTransactionDate: new Date().toISOString()
+        lastTransactionDate: now
       });
 
       toast({ title: "Transaction Successful", description: `Recorded ${type} of ₹${val}.` });
       setAmount('');
+      setBillNumbers('');
       setNotes('');
       setIsAddingPayment(false);
       setIsAddingCharge(false);
@@ -142,22 +145,23 @@ export default function CustomerDetailPage() {
         </Card>
       </div>
 
-      <div className="flex gap-4">
-        <Button className="flex-1 h-12 text-lg font-bold bg-accent hover:bg-accent/90" onClick={() => setIsAddingPayment(true)}>
+      <div className="flex flex-col sm:flex-row gap-4">
+        <Button className="flex-1 h-12 text-lg font-bold bg-accent hover:bg-accent/90" onClick={() => { setIsAddingPayment(true); setIsAddingCharge(false); }}>
           <Plus className="mr-2" /> Receive Payment
         </Button>
-        <Button className="flex-1 h-12 text-lg font-bold" variant="destructive" onClick={() => setIsAddingCharge(true)}>
+        <Button className="flex-1 h-12 text-lg font-bold" variant="destructive" onClick={() => { setIsAddingCharge(true); setIsAddingPayment(false); }}>
           <Minus className="mr-2" /> Add Charge
         </Button>
       </div>
 
       {(isAddingPayment || isAddingCharge) && (
-        <Card className="border-2 border-primary">
+        <Card className="border-2 border-primary shadow-xl animate-in slide-in-from-top duration-300">
           <CardHeader>
             <CardTitle>Record {isAddingPayment ? 'Payment' : 'Charge'}</CardTitle>
+            <CardDescription>Enter transaction details below. Multiple bill numbers are supported.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label>Amount (₹)</Label>
                 <Input 
@@ -168,9 +172,18 @@ export default function CustomerDetailPage() {
                 />
               </div>
               <div className="space-y-2">
+                <Label>Bill Number(s)</Label>
+                <Input 
+                  placeholder="e.g. 101, 105, 202" 
+                  value={billNumbers} 
+                  onChange={(e) => setBillNumbers(e.target.value)} 
+                />
+                <p className="text-[10px] text-muted-foreground">Enter multiple bills separated by commas.</p>
+              </div>
+              <div className="space-y-2">
                 <Label>Notes / Remarks</Label>
                 <Input 
-                  placeholder="e.g. Cash, Bill #102" 
+                  placeholder="e.g. Cash, Bank Transfer" 
                   value={notes} 
                   onChange={(e) => setNotes(e.target.value)} 
                 />
@@ -199,35 +212,46 @@ export default function CustomerDetailPage() {
                 <tr>
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Prev Bal</th>
-                  <th className="px-4 py-3">New Bal</th>
+                  <th className="px-4 py-3">Bills</th>
+                  <th className="px-4 py-3 text-right">Amount</th>
+                  <th className="px-4 py-3 text-right">Prev Bal</th>
+                  <th className="px-4 py-3 text-right">New Bal</th>
                   <th className="px-4 py-3">Remarks</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {transactions?.map((t) => (
                   <tr key={t.id} className="hover:bg-muted/30">
-                    <td className="px-4 py-3 flex items-center gap-2">
-                      <Calendar className="h-3 w-3" />
-                      {new Date(t.date).toLocaleDateString()}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-3 w-3 text-muted-foreground" />
+                        {new Date(t.date).toLocaleDateString()}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 font-medium">
+                    <td className="px-4 py-3">
                       <Badge variant={t.type === 'payment' ? 'secondary' : 'destructive'} className="uppercase text-[10px]">
                         {t.type}
                       </Badge>
                     </td>
-                    <td className={`px-4 py-3 font-bold ${t.type === 'payment' ? 'text-accent' : 'text-destructive'}`}>
+                    <td className="px-4 py-3 font-mono text-[11px]">
+                      {t.billNumbers ? (
+                        <div className="flex items-center gap-1">
+                          <FileText className="h-3 w-3 text-muted-foreground" />
+                          {t.billNumbers}
+                        </div>
+                      ) : '-'}
+                    </td>
+                    <td className={`px-4 py-3 font-bold text-right ${t.type === 'payment' ? 'text-accent' : 'text-destructive'}`}>
                       {t.type === 'payment' ? '-' : '+'} ₹{t.amount.toLocaleString('en-IN')}
                     </td>
-                    <td className="px-4 py-3">₹{t.previousBalance.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 font-bold">₹{t.newBalance.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{t.notes}</td>
+                    <td className="px-4 py-3 text-right text-muted-foreground">₹{t.previousBalance.toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-3 font-bold text-right">₹{t.newBalance.toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-3 text-muted-foreground max-w-[150px] truncate">{t.notes}</td>
                   </tr>
                 ))}
                 {(!transactions || transactions.length === 0) && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">No transactions found for this customer.</td>
+                    <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">No transactions found for this customer.</td>
                   </tr>
                 )}
               </tbody>

@@ -2,15 +2,13 @@
 
 import { useState } from 'react';
 import { useFirestore, useUser } from '@/firebase';
-import { collection, doc, writeBatch, query, where, getDocs, Timestamp } from 'firebase/firestore';
+import { collection, doc, writeBatch, query, where, getDocs } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { FileSpreadsheet, Loader2, CheckCircle2, AlertTriangle, Upload } from 'lucide-react';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
-import type { Customer } from '@/types';
 
 export default function ImportPage() {
   const [isUploading, setIsUploading] = useState(false);
@@ -66,8 +64,8 @@ export default function ImportPage() {
     try {
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
-        const name = row.Name || row.name || row.Customer;
-        const mobile = String(row.Mobile || row.mobile || row.Phone || '');
+        const name = row.Name || row.name || row.Customer || row.customer_name;
+        const mobile = String(row.Mobile || row.mobile || row.Phone || row.phone || '');
         
         if (!name || !mobile) continue;
 
@@ -80,12 +78,12 @@ export default function ImportPage() {
           name,
           mobile,
           address: row.Address || row.address || '',
-          openingBalance: Number(row.OpeningBalance || row.balance || 0),
-          currentBalance: Number(row.CurrentBalance || row.outstanding || 0),
-          totalReceived: Number(row.TotalReceived || 0),
-          totalPending: Number(row.TotalPending || row.outstanding || 0),
-          lastTransactionDate: row.LastDate || row.date || new Date().toISOString(),
-          notes: row.Notes || '',
+          openingBalance: Number(row.OpeningBalance || row.balance || row.opening_balance || 0),
+          currentBalance: Number(row.CurrentBalance || row.outstanding || row.current_balance || 0),
+          totalReceived: Number(row.TotalReceived || row.received || 0),
+          totalPending: Number(row.TotalPending || row.pending || 0),
+          lastTransactionDate: row.LastDate || row.date || row.last_transaction_date || new Date().toISOString(),
+          notes: row.Notes || row.notes || row.remarks || '',
           createdAt: new Date().toISOString()
         };
 
@@ -179,7 +177,7 @@ export default function ImportPage() {
         <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
           <li>System-wide duplicate detection is active (by mobile number).</li>
           <li>Duplicate records will be merged into the existing customer entry.</li>
-          <li>You are currently operating with full administrative write access.</li>
+          <li>Ensure your columns match common names like 'Customer', 'Mobile', 'OpeningBalance'.</li>
         </ul>
       </div>
     </div>

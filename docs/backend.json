@@ -27,6 +27,7 @@
         "customerId": { "type": "string" },
         "type": { "type": "string", "enum": ["payment", "charge"] },
         "amount": { "type": "number" },
+        "billNumbers": { "type": "string", "description": "Comma-separated bill numbers for the transaction" },
         "date": { "type": "string", "format": "date-time" },
         "previousBalance": { "type": "number" },
         "newBalance": { "type": "number" },
