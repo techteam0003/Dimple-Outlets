@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
@@ -9,9 +9,7 @@ import {
   IndianRupee, 
   TrendingUp, 
   Calendar, 
-  Clock, 
-  ArrowUpRight, 
-  ArrowDownRight 
+  Clock 
 } from 'lucide-react';
 import { 
   BarChart, 
@@ -22,13 +20,12 @@ import {
   Tooltip as ChartTooltip, 
   ResponsiveContainer,
   LineChart,
-  Line,
-  Cell
+  Line
 } from 'recharts';
-import { format, startOfDay, startOfMonth, isSameDay, isSameMonth } from 'date-fns';
-import type { Customer, Transaction } from '@/types';
+import { startOfDay, startOfMonth } from 'date-fns';
+import type { Customer } from '@/types';
 
-function StatCard({ title, value, icon: Icon, description, trend, variant = 'default' }: any) {
+function StatCard({ title, value, icon: Icon, description, variant = 'default' }: any) {
   return (
     <Card className="overflow-hidden">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -49,11 +46,10 @@ function StatCard({ title, value, icon: Icon, description, trend, variant = 'def
 
 export default function DashboardPage() {
   const firestore = useFirestore();
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // BK User (Admin) sees all customers
     return query(collection(firestore, 'customers'));
   }, [firestore, user]);
 
@@ -71,15 +67,11 @@ export default function DashboardPage() {
       monthlyPending: 0,
     };
 
-    const now = new Date();
-    const today = startOfDay(now);
-    const thisMonth = startOfMonth(now);
-
     return customers.reduce((acc, c) => {
       acc.totalCustomers += 1;
-      acc.totalOutstanding += c.currentBalance;
-      acc.totalReceived += c.totalReceived;
-      acc.totalBusiness += (c.totalReceived + c.currentBalance);
+      acc.totalOutstanding += (c.currentBalance || 0);
+      acc.totalReceived += (c.totalReceived || 0);
+      acc.totalBusiness += ((c.totalReceived || 0) + (c.currentBalance || 0));
       
       return acc;
     }, {
@@ -87,10 +79,10 @@ export default function DashboardPage() {
       totalOutstanding: 0,
       totalReceived: 0,
       totalBusiness: 0,
-      todayCollection: 5420, 
-      todayPending: 12500,  
-      monthlyCollection: 145000,
-      monthlyPending: 89000,
+      todayCollection: 0, 
+      todayPending: 0,  
+      monthlyCollection: 0,
+      monthlyPending: 0,
     });
   }, [customers]);
 
@@ -103,6 +95,8 @@ export default function DashboardPage() {
     { name: 'Sat', collection: 2390, pending: 3800 },
     { name: 'Sun', collection: 3490, pending: 4300 },
   ];
+
+  if (isUserLoading) return <div className="p-8 text-center">Loading Admin Session...</div>;
 
   return (
     <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
@@ -140,15 +134,8 @@ export default function DashboardPage() {
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Today's Collection" value={stats.todayCollection} icon={Calendar} description="Received today" variant="accent" />
-        <StatCard title="Today's Pending" value={stats.todayPending} icon={Clock} description="Charges today" />
-        <StatCard title="Monthly Collection" value={stats.monthlyCollection} icon={Calendar} description="Current month total" variant="accent" />
-        <StatCard title="Monthly Pending" value={stats.monthlyPending} icon={Clock} description="Outstanding this month" />
-      </div>
-
       <div className="grid gap-4 md:grid-cols-7">
-        <Card className="col-span-4">
+        <Card className="col-span-full lg:col-span-4">
           <CardHeader>
             <CardTitle>Collection Trend (Last 7 Days)</CardTitle>
           </CardHeader>
@@ -166,9 +153,9 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="col-span-3">
+        <Card className="col-span-full lg:col-span-3">
           <CardHeader>
-            <CardTitle>Customer Distribution</CardTitle>
+            <CardTitle>Cash Flow Distribution</CardTitle>
           </CardHeader>
           <CardContent className="h-[300px]">
              <ResponsiveContainer width="100%" height="100%">
