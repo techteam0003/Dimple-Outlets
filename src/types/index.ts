@@ -13,13 +13,15 @@ export type Customer = {
   createdAt: string;
 };
 
-export type TransactionType = 'payment' | 'charge';
+export type TransactionType = 'payment' | 'charge' | 'ledger_entry';
 
 export type Transaction = {
   id: string;
   customerId: string;
   type: TransactionType;
-  amount: number;
+  amount: number; // For legacy or single-value entries
+  amountGiven: number; // Charge
+  cashReceived: number; // Payment
   billNumbers?: string;
   date: string;
   previousBalance: number;

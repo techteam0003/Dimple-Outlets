@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, addDoc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, query, orderBy, addDoc, updateDoc, increment } from 'firebase/firestore';
 import { useDoc, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -69,6 +69,8 @@ export default function CustomerDetailPage() {
         customerId: customer.id,
         type,
         amount: val,
+        amountGiven: type === 'charge' ? val : 0,
+        cashReceived: type === 'payment' ? val : 0,
         billNumbers,
         date: now,
         previousBalance: prevBal,
@@ -79,7 +81,8 @@ export default function CustomerDetailPage() {
       await updateDoc(customerRef as any, {
         currentBalance: newBal,
         totalReceived: type === 'payment' ? increment(val) : increment(0),
-        lastTransactionDate: now
+        lastTransactionDate: now,
+        totalPending: type === 'charge' ? increment(val) : increment(-val)
       });
 
       toast({ title: "Transaction Successful", description: `Recorded ${type} of ₹${val}.` });
@@ -212,10 +215,10 @@ export default function CustomerDetailPage() {
                 <tr>
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3 text-right">Amount Given</th>
+                  <th className="px-4 py-3 text-right">Cash Received</th>
+                  <th className="px-4 py-3 text-right">Running Balance</th>
                   <th className="px-4 py-3">Bills</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Prev Bal</th>
-                  <th className="px-4 py-3 text-right">New Bal</th>
                   <th className="px-4 py-3">Remarks</th>
                 </tr>
               </thead>
@@ -229,10 +232,17 @@ export default function CustomerDetailPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant={t.type === 'payment' ? 'secondary' : 'destructive'} className="uppercase text-[10px]">
+                      <Badge variant={t.type === 'ledger_entry' ? 'outline' : t.type === 'payment' ? 'secondary' : 'destructive'} className="uppercase text-[10px]">
                         {t.type}
                       </Badge>
                     </td>
+                    <td className="px-4 py-3 text-right font-bold text-destructive">
+                      {t.amountGiven > 0 ? `₹${t.amountGiven.toLocaleString('en-IN')}` : '-'}
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-accent">
+                      {t.cashReceived > 0 ? `₹${t.cashReceived.toLocaleString('en-IN')}` : '-'}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-right text-foreground">₹{t.newBalance.toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 font-mono text-[11px]">
                       {t.billNumbers ? (
                         <div className="flex items-center gap-1">
@@ -241,11 +251,6 @@ export default function CustomerDetailPage() {
                         </div>
                       ) : '-'}
                     </td>
-                    <td className={`px-4 py-3 font-bold text-right ${t.type === 'payment' ? 'text-accent' : 'text-destructive'}`}>
-                      {t.type === 'payment' ? '-' : '+'} ₹{t.amount.toLocaleString('en-IN')}
-                    </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">₹{t.previousBalance.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 font-bold text-right">₹{t.newBalance.toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 text-muted-foreground max-w-[150px] truncate">{t.notes}</td>
                   </tr>
                 ))}
