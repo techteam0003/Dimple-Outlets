@@ -5,7 +5,6 @@ import './globals.css';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
 import Header from '@/components/header';
-import { SidebarProvider } from '@/components/ui/sidebar';
 import { FirebaseClientProvider } from '@/firebase';
 
 const inter = Inter({
@@ -19,8 +18,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: 'Wholesale Manager - Customer Ledger Software',
-  description: 'Manage your wholesale business customer records, collections, and reports efficiently.',
+  title: 'DImple Outlets - Wholesale Manager',
+  description: 'Manage customer records, collections, and financial ledgers for DImple Outlets.',
 };
 
 export default function RootLayout({

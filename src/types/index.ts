@@ -1,3 +1,4 @@
+
 export type Customer = {
   id: string;
   creatorId: string;
@@ -19,9 +20,9 @@ export type Transaction = {
   id: string;
   customerId: string;
   type: TransactionType;
-  amount: number; // For legacy or single-value entries
-  amountGiven: number; // Charge
-  cashReceived: number; // Payment
+  amount: number;
+  amountGiven: number; // Charge/Debit
+  cashReceived: number; // Payment/Credit
   billNumbers?: string;
   date: string;
   previousBalance: number;

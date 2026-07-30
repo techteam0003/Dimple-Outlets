@@ -47,7 +47,7 @@ export default function Header() {
         <div className="flex items-center gap-8">
           <Link href="/dashboard" className="flex items-center space-x-2">
             <WholesaleLogo className="h-6 w-auto text-primary" />
-            <span className="font-headline font-bold text-xl hidden sm:inline-block">Wholesale<span className="text-primary">Manager</span></span>
+            <span className="font-headline font-bold text-xl hidden sm:inline-block">DImple <span className="text-primary">Outlets</span></span>
           </Link>
           <nav className="hidden md:flex items-center gap-6 text-sm">
             {navItems.map((item) => (
@@ -76,6 +76,9 @@ export default function Header() {
               </SheetTrigger>
               <SheetContent side="left">
                 <div className="flex flex-col space-y-4 mt-8">
+                  <div className="px-3 mb-4">
+                     <span className="font-headline font-bold text-xl">DImple <span className="text-primary">Outlets</span></span>
+                  </div>
                   {navItems.map((item) => (
                     <Link
                       key={item.href}

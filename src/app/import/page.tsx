@@ -1,12 +1,13 @@
+
 'use client';
 
 import { useState } from 'react';
 import { useFirestore, useUser } from '@/firebase';
-import { collection, doc, writeBatch, query, getDocs } from 'firebase/firestore';
+import { collection, doc, writeBatch, getDocs } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { FileSpreadsheet, Loader2, CheckCircle2, AlertTriangle, Upload, XCircle, Info, Table } from 'lucide-react';
+import { FileSpreadsheet, Loader2, Upload, XCircle, Info, Table, CheckCircle2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 interface ImportReport {
@@ -31,14 +32,11 @@ export default function ImportPage() {
   const normalizeName = (name: any) => {
     if (name === null || name === undefined) return "";
     const str = name.toString();
-    return str.trim().replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    // Normalize: remove all punctuation, remove all spaces, to lowercase
+    return str.trim().replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
   };
 
-  const safeString = (val: any) => {
-    if (val === null || val === undefined) return "";
-    return val.toString().trim();
-  };
-
+  const safeString = (val: any) => (val === null || val === undefined) ? "" : val.toString().trim();
   const safeNumber = (val: any) => {
     if (val === null || val === undefined) return 0;
     const num = Number(val);
@@ -64,10 +62,6 @@ export default function ImportPage() {
         setIsUploading(false);
       }
     };
-    reader.onerror = () => {
-      toast({ title: "Read Error", description: "Failed to read the file.", variant: "destructive" });
-      setIsUploading(false);
-    };
     reader.readAsArrayBuffer(file);
   };
 
@@ -83,17 +77,12 @@ export default function ImportPage() {
       detectedHeaders: { customers: [], transactions: [] }
     };
     
-    // 1. Identify Sheets (Case-Insensitive)
     const sheetNames = workbook.SheetNames;
     const customerSheetName = sheetNames.find(n => n.toLowerCase().trim() === "customers");
     const transactionSheetName = sheetNames.find(n => n.toLowerCase().trim() === "transactions");
 
-    if (!customerSheetName) {
-      throw new Error("Sheet 'Customers' (case-insensitive) not found in uploaded file.");
-    }
-    if (!transactionSheetName) {
-      throw new Error("Sheet 'Transactions' (case-insensitive) not found in uploaded file.");
-    }
+    if (!customerSheetName) throw new Error("Sheet 'Customers' not found.");
+    if (!transactionSheetName) throw new Error("Sheet 'Transactions' not found.");
 
     const customerSheet = workbook.Sheets[customerSheetName];
     const transactionSheet = workbook.Sheets[transactionSheetName];
@@ -110,7 +99,6 @@ export default function ImportPage() {
     stats.detectedHeaders.customers = cHeaders;
     stats.detectedHeaders.transactions = tHeaders;
 
-    // Helper to find column index safely
     const findCol = (headers: string[], name: string) => {
       const target = name.toLowerCase().trim();
       return headers.findIndex(h => h.toLowerCase().trim() === target);
@@ -132,146 +120,115 @@ export default function ImportPage() {
       balance: findCol(tHeaders, "Balance")
     };
 
-    // Validate Required Columns
     if (cCols.name === -1) throw new Error("Column 'Customer Name' not found in Customers sheet.");
     if (tCols.name === -1) throw new Error("Column 'Customer Name' not found in Transactions sheet.");
-    if (tCols.date === -1) throw new Error("Column 'Date' not found in Transactions sheet.");
 
-    // 2. Build Customer Map from DB
-    const dbCustomersSnap = await getDocs(collection(firestore, 'customers'));
+    // Load existing customers to avoid duplicates
+    const dbSnap = await getDocs(collection(firestore, 'customers'));
     const customerMap = new Map<string, any>(); 
-    
-    dbCustomersSnap.forEach(docSnap => {
+    dbSnap.forEach(docSnap => {
       const data = docSnap.data();
-      const norm = normalizeName(data.name);
-      if (norm) {
-        customerMap.set(norm, { ...data, id: docSnap.id, isExisting: true, transactions: [] });
-      }
+      customerMap.set(normalizeName(data.name), { ...data, id: docSnap.id, isExisting: true, transactions: [] });
     });
 
-    // 3. Process Customers Sheet
+    // 1. Process Customers
     for (let i = 1; i < rawCustomers.length; i++) {
       try {
         const row = rawCustomers[i];
         if (!row || row.length === 0) continue;
-
         const name = safeString(row[cCols.name]);
-        if (!name) {
-          const hasData = row.some(cell => cell !== null && cell !== undefined && cell !== "");
-          if (hasData) stats.skipped.push({ row: i + 1, sheet: "Customers", reason: "Customer Name is blank" });
-          continue;
-        }
+        if (!name) continue;
 
-        const normalized = normalizeName(name);
-        const openingBal = safeNumber(row[cCols.opening]);
-
+        const norm = normalizeName(name);
+        const opening = safeNumber(row[cCols.opening]);
+        
         const customerData = {
           name,
           mobile: safeString(row[cCols.mobile]),
           address: safeString(row[cCols.address]),
-          openingBalance: openingBal,
+          openingBalance: opening,
           notes: safeString(row[cCols.notes]),
-          currentBalance: openingBal,
+          currentBalance: opening,
           totalReceived: 0,
-          totalPending: openingBal,
+          totalPending: opening,
           lastTransactionDate: null,
           transactions: []
         };
 
-        if (customerMap.has(normalized)) {
-          const existing = customerMap.get(normalized);
-          customerMap.set(normalized, { ...existing, ...customerData, isExisting: true });
+        if (customerMap.has(norm)) {
+          const existing = customerMap.get(norm);
+          customerMap.set(norm, { ...existing, ...customerData, isExisting: true });
           stats.merged++;
         } else {
-          customerMap.set(normalized, { ...customerData, isExisting: false });
+          customerMap.set(norm, { ...customerData, isExisting: false });
           stats.created++;
         }
-      } catch (err: any) {
-        stats.skipped.push({ row: i + 1, sheet: "Customers", reason: `Row processing error: ${err.message}` });
+      } catch (e: any) {
+        stats.skipped.push({ row: i+1, sheet: "Customers", reason: e.message });
       }
     }
 
-    // 4. Process Transactions Sheet
+    // 2. Process Transactions
     for (let i = 1; i < rawTransactions.length; i++) {
       try {
         const row = rawTransactions[i];
         if (!row || row.length === 0) continue;
-
         const name = safeString(row[tCols.name]);
-        if (!name) {
-          const hasData = row.some(cell => cell !== null && cell !== undefined && cell !== "");
-          if (hasData) stats.skipped.push({ row: i + 1, sheet: "Transactions", reason: "Customer Name is blank" });
-          continue;
-        }
+        if (!name) continue;
 
-        const normalized = normalizeName(name);
-        const customer = customerMap.get(normalized);
-
+        const norm = normalizeName(name);
+        const customer = customerMap.get(norm);
         if (!customer) {
-          stats.skipped.push({ row: i + 1, sheet: "Transactions", reason: `Customer '${name}' not found in Customers sheet` });
-          continue;
+            stats.skipped.push({ row: i+1, sheet: "Transactions", reason: `Customer '${name}' not found.` });
+            continue;
         }
 
         const dateVal = row[tCols.date];
-        if (!dateVal) {
-          stats.skipped.push({ row: i + 1, sheet: "Transactions", reason: "Date is missing" });
-          continue;
-        }
-
-        const amountGiven = safeNumber(row[tCols.amountGiven]);
-        const cashReceived = safeNumber(row[tCols.cashReceived]);
-        const balance = safeNumber(row[tCols.balance]);
+        const dateStr = dateVal instanceof Date ? dateVal.toISOString() : new Date(dateVal).toISOString();
 
         customer.transactions.push({
-          date: dateVal instanceof Date ? dateVal.toISOString() : new Date(dateVal).toISOString(),
-          amountGiven,
-          cashReceived,
-          newBalance: balance,
+          date: dateStr,
+          amountGiven: safeNumber(row[tCols.amountGiven]),
+          cashReceived: safeNumber(row[tCols.cashReceived]),
+          newBalance: safeNumber(row[tCols.balance]),
           notes: "Imported from Excel"
         });
         stats.transactions++;
-      } catch (err: any) {
-        stats.skipped.push({ row: i + 1, sheet: "Transactions", reason: `Row processing error: ${err.message}` });
+      } catch (e: any) {
+        stats.skipped.push({ row: i+1, sheet: "Transactions", reason: e.message });
       }
     }
 
-    // 5. Commit to Firestore
+    // 3. Batch Write
     let batch = writeBatch(firestore);
     let batchCount = 0;
 
     for (const [key, customer] of customerMap.entries()) {
-      try {
-        const sortedTrans = [...customer.transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-        const lastTrans = sortedTrans[sortedTrans.length - 1];
-        
-        const updatedCustomer = {
-          creatorId: user.uid,
-          name: customer.name,
-          mobile: customer.mobile,
-          address: customer.address,
-          openingBalance: customer.openingBalance,
-          currentBalance: lastTrans ? lastTrans.newBalance : customer.openingBalance,
-          totalReceived: customer.transactions.reduce((sum: number, t: any) => sum + t.cashReceived, 0),
-          totalPending: customer.openingBalance + customer.transactions.reduce((sum: number, t: any) => sum + (t.amountGiven - t.cashReceived), 0),
-          lastTransactionDate: lastTrans ? lastTrans.date : null,
-          notes: customer.notes,
-          createdAt: customer.createdAt || new Date().toISOString()
-        };
+      const sorted = [...customer.transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      const last = sorted[sorted.length - 1];
 
-        const customerRef = customer.isExisting ? doc(firestore, 'customers', customer.id) : doc(collection(firestore, 'customers'));
-        batch.set(customerRef, updatedCustomer, { merge: true });
-        batchCount++;
+      const update = {
+        creatorId: user.uid,
+        name: customer.name,
+        mobile: customer.mobile,
+        address: customer.address,
+        openingBalance: customer.openingBalance,
+        currentBalance: last ? last.newBalance : customer.openingBalance,
+        totalReceived: customer.transactions.reduce((sum: number, t: any) => sum + t.cashReceived, 0),
+        totalPending: customer.openingBalance + customer.transactions.reduce((sum: number, t: any) => sum + (t.amountGiven - t.cashReceived), 0),
+        lastTransactionDate: last ? last.date : null,
+        notes: customer.notes,
+        createdAt: new Date().toISOString()
+      };
 
-        if (batchCount >= 400) {
-          await batch.commit();
-          batch = writeBatch(firestore);
-          batchCount = 0;
-        }
+      const cRef = customer.isExisting ? doc(firestore, 'customers', customer.id) : doc(collection(firestore, 'customers'));
+      batch.set(cRef, update, { merge: true });
+      batchCount++;
 
-        for (const t of customer.transactions) {
-          const transRef = doc(collection(firestore, 'customers', customerRef.id, 'transactions'));
-          batch.set(transRef, {
-            customerId: customerRef.id,
+      for (const t of customer.transactions) {
+        const tRef = doc(collection(firestore, 'customers', cRef.id, 'transactions'));
+        batch.set(tRef, {
+            customerId: cRef.id,
             type: 'ledger_entry',
             amountGiven: t.amountGiven,
             cashReceived: t.cashReceived,
@@ -280,169 +237,129 @@ export default function ImportPage() {
             previousBalance: 0,
             newBalance: t.newBalance,
             notes: t.notes
-          });
-          batchCount++;
-
-          if (batchCount >= 400) {
-            await batch.commit();
-            batch = writeBatch(firestore);
-            batchCount = 0;
-          }
-        }
-      } catch (err: any) {
-        stats.warnings.push(`Failed to save customer '${customer.name}': ${err.message}`);
+        });
+        batchCount++;
+        if (batchCount >= 400) { await batch.commit(); batch = writeBatch(firestore); batchCount = 0; }
       }
+      if (batchCount >= 400) { await batch.commit(); batch = writeBatch(firestore); batchCount = 0; }
     }
 
     if (batchCount > 0) await batch.commit();
-    
     setReport(stats);
-    toast({ title: "Import Complete", description: "Ledger updated successfully." });
+    toast({ title: "Import Complete", description: "DImple Outlets ledger has been updated." });
     setIsUploading(false);
   };
 
   return (
     <div className="container mx-auto py-12 px-4 max-w-4xl">
       <div className="text-center space-y-4 mb-8">
-        <div className="inline-flex items-center justify-center p-3 rounded-full bg-primary/10 text-primary">
-          <FileSpreadsheet className="h-8 w-8" />
+        <div className="inline-flex items-center justify-center p-4 rounded-2xl bg-primary/10 text-primary shadow-inner">
+          <FileSpreadsheet className="h-10 w-10" />
         </div>
-        <h1 className="text-4xl font-bold font-headline">Import Wholesale Ledger</h1>
+        <h1 className="text-4xl font-bold font-headline">Migrate Wholesale Data</h1>
         <p className="text-muted-foreground text-lg">
-          Upload your Excel file. Structure: Sheet 'Customers' and Sheet 'Transactions'.
+          Sync your DImple Outlets Excel ledger with our cloud database.
         </p>
       </div>
 
-      <Card className="border-2 border-dashed border-primary/20 bg-card/50">
-        <CardHeader className="text-center">
-          <CardTitle>Select Workbook</CardTitle>
-          <CardDescription>Header row must be Row 1. The system will auto-detect columns.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center gap-6 pb-12">
-          <div className="relative group cursor-pointer">
+      <Card className="border-2 border-dashed border-primary/30 bg-card/50 overflow-hidden">
+        <CardContent className="flex flex-col items-center gap-6 py-12">
+          <div className="relative group">
             <input
               type="file"
               className="absolute inset-0 opacity-0 cursor-pointer z-10"
               onChange={handleFileUpload}
-              accept=".xlsx, .xls, .csv"
+              accept=".xlsx, .xls"
               disabled={isUploading}
             />
-            <div className="h-32 w-32 rounded-full bg-primary/5 flex items-center justify-center border-2 border-primary/20 group-hover:bg-primary/10 transition-colors">
+            <div className="h-32 w-32 rounded-3xl bg-primary/5 flex items-center justify-center border-2 border-primary/20 group-hover:bg-primary/10 transition-all group-hover:scale-105">
               {isUploading ? <Loader2 className="h-12 w-12 animate-spin text-primary" /> : <Upload className="h-12 w-12 text-primary" />}
             </div>
           </div>
-          <p className="text-sm font-medium text-muted-foreground">
-            {isUploading ? 'Validating and processing data...' : 'Click or drag Excel file to upload'}
-          </p>
+          <div className="text-center">
+             <p className="text-sm font-bold uppercase tracking-widest text-primary mb-1">
+                {isUploading ? 'Validating Records...' : 'Select Excel Workbook'}
+             </p>
+             <p className="text-xs text-muted-foreground">Supported: .xlsx, .xls (Sheets: Customers, Transactions)</p>
+          </div>
         </CardContent>
       </Card>
 
       {report && (
         <div className="mt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="bg-accent/5">
-              <CardContent className="pt-6 text-center">
-                <p className="text-xs text-muted-foreground uppercase font-bold">New Customers</p>
-                <p className="text-2xl font-bold text-accent">{report.created}</p>
-              </CardContent>
-            </Card>
-            <Card className="bg-primary/5">
-              <CardContent className="pt-6 text-center">
-                <p className="text-xs text-muted-foreground uppercase font-bold">Merged</p>
-                <p className="text-2xl font-bold text-primary">{report.merged}</p>
-              </CardContent>
-            </Card>
-            <Card className="bg-secondary/5">
-              <CardContent className="pt-6 text-center">
-                <p className="text-xs text-muted-foreground uppercase font-bold">Transactions</p>
-                <p className="text-2xl font-bold">{report.transactions}</p>
-              </CardContent>
-            </Card>
-            <Card className="bg-destructive/5">
-              <CardContent className="pt-6 text-center">
-                <p className="text-xs text-muted-foreground uppercase font-bold">Skipped Rows</p>
-                <p className="text-2xl font-bold text-destructive">{report.skipped.length}</p>
-              </CardContent>
-            </Card>
+             <ImportStatCard label="Created" value={report.created} color="text-primary" />
+             <ImportStatCard label="Merged" value={report.merged} color="text-accent" />
+             <ImportStatCard label="History" value={report.transactions} color="text-foreground" />
+             <ImportStatCard label="Errors" value={report.skipped.length} color="text-destructive" />
           </div>
 
           <div className="grid md:grid-cols-2 gap-4">
-             <Card>
-               <CardHeader className="pb-3">
-                 <CardTitle className="text-sm flex items-center gap-2">
-                   <Table className="h-4 w-4" /> Detected Headers: Customers
-                 </CardTitle>
-               </CardHeader>
-               <CardContent>
-                 <div className="flex flex-wrap gap-1">
-                   {report.detectedHeaders.customers.map((h, i) => (
-                     <span key={i} className="px-2 py-1 bg-muted rounded text-[10px] font-mono">{h || "(empty)"}</span>
-                   ))}
-                 </div>
-               </CardContent>
-             </Card>
-             <Card>
-               <CardHeader className="pb-3">
-                 <CardTitle className="text-sm flex items-center gap-2">
-                   <Table className="h-4 w-4" /> Detected Headers: Transactions
-                 </CardTitle>
-               </CardHeader>
-               <CardContent>
-                 <div className="flex flex-wrap gap-1">
-                   {report.detectedHeaders.transactions.map((h, i) => (
-                     <span key={i} className="px-2 py-1 bg-muted rounded text-[10px] font-mono">{h || "(empty)"}</span>
-                   ))}
-                 </div>
-               </CardContent>
-             </Card>
+             <HeaderListCard title="Customer Headers" headers={report.detectedHeaders.customers} />
+             <HeaderListCard title="Transaction Headers" headers={report.detectedHeaders.transactions} />
           </div>
 
           {report.skipped.length > 0 && (
-            <Card className="border-destructive/20">
-              <CardHeader className="bg-destructive/5 pb-3">
+            <Card className="border-destructive/20 overflow-hidden">
+              <CardHeader className="bg-destructive/5 py-3 border-b">
                 <CardTitle className="text-sm flex items-center gap-2 text-destructive">
-                  <XCircle className="h-4 w-4" /> Row Failure Report
+                  <XCircle className="h-4 w-4" /> Import Conflict Log
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-0">
-                <div className="max-h-60 overflow-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="sticky top-0 bg-muted">
+              <div className="max-h-60 overflow-auto">
+                  <table className="w-full text-[11px] text-left">
+                    <thead className="bg-muted text-muted-foreground">
                       <tr>
                         <th className="px-4 py-2">Sheet</th>
-                        <th className="px-4 py-2">Row #</th>
-                        <th className="px-4 py-2">Exact Error Reason</th>
+                        <th className="px-4 py-2">Row</th>
+                        <th className="px-4 py-2">Reason</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {report.skipped.map((err, idx) => (
                         <tr key={idx} className="hover:bg-muted/30">
-                          <td className="px-4 py-2 font-medium">{err.sheet}</td>
-                          <td className="px-4 py-2">{err.row}</td>
+                          <td className="px-4 py-2 font-bold">{err.sheet}</td>
+                          <td className="px-4 py-2">#{err.row}</td>
                           <td className="px-4 py-2 text-destructive">{err.reason}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
-              </CardContent>
+              </div>
             </Card>
           )}
-
-          <div className="p-4 bg-muted/20 rounded-lg flex gap-3 items-start border border-primary/10">
-            <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-            <div className="text-sm text-muted-foreground">
-              <p className="font-bold text-foreground">Validation Safeguards Applied:</p>
-              <ul className="list-disc pl-5 mt-1 space-y-1">
-                <li>Case-insensitive sheet name matching (e.g., "CUSTOMERS" works as "Customers").</li>
-                <li>Case-insensitive, whitespace-trimmed column matching.</li>
-                <li>Individual row `try/catch` protection (one bad row won't stop the whole file).</li>
-                <li>Name normalization for duplicates (merges "A.S Bakers" with "A. S. Bakers").</li>
-              </ul>
-            </div>
-          </div>
         </div>
       )}
     </div>
   );
+}
+
+function ImportStatCard({ label, value, color }: any) {
+    return (
+        <Card className="bg-card shadow-sm border-none">
+            <CardContent className="pt-6 text-center">
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter mb-1">{label}</p>
+                <p className={`text-2xl font-bold ${color}`}>{value}</p>
+            </CardContent>
+        </Card>
+    )
+}
+
+function HeaderListCard({ title, headers }: any) {
+    return (
+        <Card className="border-none shadow-sm">
+            <CardHeader className="pb-2">
+                <CardTitle className="text-xs uppercase text-muted-foreground flex items-center gap-2">
+                    <Table className="h-3 w-3" /> {title}
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="flex flex-wrap gap-1">
+                    {headers.map((h: string, i: number) => (
+                        <span key={i} className="px-2 py-0.5 bg-muted rounded text-[10px] font-mono border">{h || "EMPTY"}</span>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    )
 }
