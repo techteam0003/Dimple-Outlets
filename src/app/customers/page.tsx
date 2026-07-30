@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { collection, query, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, orderBy, addDoc } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { 
@@ -16,12 +16,20 @@ import {
   MapPin, 
   Clock,
   Users,
-  X
+  SearchCode
 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Customer } from '@/types';
 
 export default function CustomersPage() {
@@ -31,6 +39,7 @@ export default function CustomersPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const router = useRouter();
 
   // New Customer Form State
   const [newCustomer, setNewCustomer] = useState({
@@ -98,37 +107,62 @@ export default function CustomersPage() {
     <div className="container mx-auto py-8 px-4 space-y-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-headline">Customer Management</h1>
-          <p className="text-muted-foreground">Manage the entire database with full administrative access.</p>
+          <h1 className="text-3xl font-bold font-headline text-primary">Customer Management</h1>
+          <p className="text-muted-foreground">Browse, search, and jump to individual customer ledgers.</p>
         </div>
-        <Button onClick={() => setIsAddModalOpen(true)} className="font-bold shadow-lg">
+        <Button onClick={() => setIsAddModalOpen(true)} className="font-bold shadow-lg bg-primary hover:bg-primary/90">
           <UserPlus className="mr-2 h-4 w-4" />
-          Add Customer
+          Add New Customer
         </Button>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input 
-            placeholder="Search by name or mobile number..." 
-            className="pl-9 h-11"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-card p-6 rounded-xl border shadow-sm">
+        <div className="md:col-span-5 space-y-2">
+          <Label className="text-xs uppercase font-bold text-muted-foreground tracking-wider">Search Records</Label>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Search by name or mobile..." 
+              className="pl-9 h-11"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
-        <div className="flex gap-2">
+        
+        <div className="md:col-span-4 space-y-2">
+          <Label className="text-xs uppercase font-bold text-muted-foreground tracking-wider">Quick Jump to Name</Label>
+          <Select onValueChange={(id) => router.push(`/customers/${id}`)}>
+            <SelectTrigger className="h-11">
+              <SelectValue placeholder="Select a Customer..." />
+            </SelectTrigger>
+            <SelectContent className="max-h-[300px]">
+              {customers?.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name} {c.mobile ? `(${c.mobile})` : ''}
+                </SelectItem>
+              ))}
+              {!isLoading && (!customers || customers.length === 0) && (
+                <div className="p-2 text-sm text-muted-foreground text-center">No customers found</div>
+              )}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="md:col-span-3 flex gap-2">
             <Button 
                 variant={filterStatus === 'all' ? 'default' : 'outline'} 
                 onClick={() => setFilterStatus('all')}
+                className="flex-1 h-11"
             >
                 All
             </Button>
             <Button 
                 variant={filterStatus === 'pending' ? 'destructive' : 'outline'} 
                 onClick={() => setFilterStatus('pending')}
+                className="flex-1 h-11"
             >
-                Outstanding
+                Pending
             </Button>
         </div>
       </div>
@@ -136,14 +170,14 @@ export default function CustomersPage() {
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="h-40 animate-pulse bg-muted" />
+            <Card key={i} className="h-40 animate-pulse bg-muted/50 border-none" />
           ))}
         </div>
       ) : filteredCustomers.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredCustomers.map((customer) => (
             <Link key={customer.id} href={`/customers/${customer.id}`}>
-              <Card className="hover:shadow-md transition-shadow cursor-pointer overflow-hidden border-l-4 border-l-primary group">
+              <Card className="hover:shadow-lg transition-all cursor-pointer overflow-hidden border-l-4 border-l-primary group bg-card">
                 <CardContent className="p-6">
                   <div className="flex justify-between items-start mb-4">
                     <div>
@@ -154,25 +188,25 @@ export default function CustomersPage() {
                       </div>
                     </div>
                     {customer.currentBalance > 0 ? (
-                      <Badge variant="destructive" className="font-bold">
+                      <Badge variant="destructive" className="font-bold text-sm px-3">
                         ₹{customer.currentBalance.toLocaleString('en-IN')}
                       </Badge>
                     ) : (
-                      <Badge variant="secondary" className="bg-accent/10 text-accent hover:bg-accent/20 border-accent/20">
-                        Paid
+                      <Badge variant="secondary" className="bg-accent/10 text-accent hover:bg-accent/20 border-accent/20 font-bold px-3">
+                        Settled
                       </Badge>
                     )}
                   </div>
                   
                   <div className="space-y-2 text-sm text-muted-foreground">
                     <div className="flex items-center">
-                      <MapPin className="h-3 w-3 mr-2" />
+                      <MapPin className="h-3 w-3 mr-2 text-primary" />
                       <span className="truncate">{customer.address || 'No address provided'}</span>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t mt-4">
-                      <div className="flex items-center">
+                      <div className="flex items-center font-medium">
                         <Clock className="h-3 w-3 mr-1" />
-                        Last Activity: {customer.lastTransactionDate ? new Date(customer.lastTransactionDate).toLocaleDateString() : 'None'}
+                        Last: {customer.lastTransactionDate ? new Date(customer.lastTransactionDate).toLocaleDateString() : 'N/A'}
                       </div>
                       <ArrowRight className="h-4 w-4 text-primary transform group-hover:translate-x-1 transition-transform" />
                     </div>
@@ -183,10 +217,10 @@ export default function CustomersPage() {
           ))}
         </div>
       ) : (
-        <div className="text-center py-20 border-2 border-dashed rounded-lg bg-muted/20">
+        <div className="text-center py-20 border-2 border-dashed rounded-xl bg-muted/20">
           <Users className="mx-auto h-12 w-12 text-muted-foreground opacity-20" />
-          <h3 className="mt-4 text-lg font-medium text-muted-foreground">No customers found</h3>
-          <p className="text-sm text-muted-foreground">Try adjusting your search or add a new customer.</p>
+          <h3 className="mt-4 text-lg font-medium text-muted-foreground">No matching customers</h3>
+          <p className="text-sm text-muted-foreground">Try adjusting your filters or use the jump dropdown above.</p>
         </div>
       )}
 
@@ -194,36 +228,36 @@ export default function CustomersPage() {
       <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Add New Customer</DialogTitle>
-            <DialogDescription>Create a new customer profile. You can record initial outstanding balance here.</DialogDescription>
+            <DialogTitle>Create Customer Profile</DialogTitle>
+            <DialogDescription>Add a new customer to your database. You can specify an opening balance if there is existing debt.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
-                <Input id="name" placeholder="John Doe" value={newCustomer.name} onChange={(e) => setNewCustomer({...newCustomer, name: e.target.value})} />
+                <Input id="name" placeholder="Enter name" value={newCustomer.name} onChange={(e) => setNewCustomer({...newCustomer, name: e.target.value})} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="mobile">Mobile Number</Label>
-                <Input id="mobile" placeholder="9876543210" value={newCustomer.mobile} onChange={(e) => setNewCustomer({...newCustomer, mobile: e.target.value})} />
+                <Input id="mobile" placeholder="10-digit number" value={newCustomer.mobile} onChange={(e) => setNewCustomer({...newCustomer, mobile: e.target.value})} />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Input id="address" placeholder="Main Market, Shop #24" value={newCustomer.address} onChange={(e) => setNewCustomer({...newCustomer, address: e.target.value})} />
+              <Label htmlFor="address">Business Address</Label>
+              <Input id="address" placeholder="Shop #, Market, Area" value={newCustomer.address} onChange={(e) => setNewCustomer({...newCustomer, address: e.target.value})} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="balance">Opening Balance (₹)</Label>
               <Input id="balance" type="number" placeholder="0" value={newCustomer.openingBalance} onChange={(e) => setNewCustomer({...newCustomer, openingBalance: e.target.value})} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="notes">Internal Notes</Label>
-              <Textarea id="notes" placeholder="Any specific requirements or details..." value={newCustomer.notes} onChange={(e) => setNewCustomer({...newCustomer, notes: e.target.value})} />
+              <Label htmlFor="notes">Internal Remarks</Label>
+              <Textarea id="notes" placeholder="Credit terms, specific preferences..." value={newCustomer.notes} onChange={(e) => setNewCustomer({...newCustomer, notes: e.target.value})} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleAddCustomer}>Create Customer</Button>
+            <Button onClick={handleAddCustomer} className="bg-primary hover:bg-primary/90">Create Customer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
