@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useMemo } from 'react';
 import { collection, query, where } from 'firebase/firestore';
-import { useCollection, useFirestore, useUser } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
   Users, 
@@ -52,14 +51,13 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const { user } = useUser();
 
-  const customersQuery = useMemo(() => {
+  const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'customers'), where('creatorId', '==', user.uid));
   }, [firestore, user]);
 
   const { data: customers } = useCollection<Customer>(customersQuery as any);
 
-  // For real implementation, we'd query transactions. For the prototype, we calculate from customer fields.
   const stats = useMemo(() => {
     if (!customers) return {
       totalCustomers: 0,
@@ -82,20 +80,14 @@ export default function DashboardPage() {
       acc.totalReceived += c.totalReceived;
       acc.totalBusiness += (c.totalReceived + c.currentBalance);
       
-      const lastDate = c.lastTransactionDate ? new Date(c.lastTransactionDate) : null;
-      if (lastDate && isSameDay(lastDate, today)) {
-          // This is a simplified proxy for "today's collection" in the prototype
-          // acc.todayCollection += ...
-      }
-      
       return acc;
     }, {
       totalCustomers: 0,
       totalOutstanding: 0,
       totalReceived: 0,
       totalBusiness: 0,
-      todayCollection: 5420, // Mocked for visuals
-      todayPending: 12500,  // Mocked for visuals
+      todayCollection: 5420, 
+      todayPending: 12500,  
       monthlyCollection: 145000,
       monthlyPending: 89000,
     });

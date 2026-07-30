@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, addDoc, updateDoc, increment } from 'firebase/firestore';
-import { useDoc, useCollection, useFirestore, useUser } from '@/firebase';
+import { useDoc, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,10 +37,10 @@ export default function CustomerDetailPage() {
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
 
-  const customerRef = useMemo(() => id ? doc(firestore, 'customers', id as string) : null, [firestore, id]);
+  const customerRef = useMemoFirebase(() => id ? doc(firestore, 'customers', id as string) : null, [firestore, id]);
   const { data: customer, isLoading } = useDoc<Customer>(customerRef as any);
 
-  const transactionsQuery = useMemo(() => {
+  const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !id) return null;
     return query(
       collection(firestore, 'customers', id as string, 'transactions'),
@@ -75,7 +74,7 @@ export default function CustomerDetailPage() {
         notes
       });
 
-      await updateDoc(customerRef!, {
+      await updateDoc(customerRef as any, {
         currentBalance: newBal,
         totalReceived: type === 'payment' ? increment(val) : increment(0),
         lastTransactionDate: new Date().toISOString()
