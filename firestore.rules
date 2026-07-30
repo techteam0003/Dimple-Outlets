@@ -1,17 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Explicitly allow access to the customers collection and all sub-documents
-    // This ensures that authenticated users (like 'BK') can list and manage records.
-    match /customers/{customerId} {
-      allow read, write: if request.auth != null;
-      
-      match /transactions/{transactionId} {
-        allow read, write: if request.auth != null;
-      }
-    }
-
-    // Global fallback for any other paths (e.g. root transactions if any)
+    // Grant full read and write access to all documents in the database
+    // for any authenticated user. This provides the 'BK' admin user
+    // with complete control over the wholesale management data.
     match /{document=**} {
       allow read, write: if request.auth != null;
     }
