@@ -188,50 +188,50 @@ export default function DashboardPage() {
       </div>
 
       {/* Secondary Stats Row */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="bg-muted/30 border-none shadow-sm">
-          <CardHeader className="py-4">
-            <CardTitle className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+      <div className="grid gap-4 md:grid-cols-3 items-stretch">
+        <Card className="bg-white border-none shadow-sm flex flex-col justify-center py-2">
+          <CardHeader className="py-2">
+            <CardTitle className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-wider">
               <CalendarDays className="h-4 w-4" /> Monthly Volume
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4">
+          <CardContent className="pb-4">
+            <div className="flex gap-12">
               <div>
-                <p className="text-[10px] font-bold text-accent uppercase">Collected</p>
-                <p className="text-xl font-bold">₹{stats.monthlyCollection.toLocaleString('en-IN')}</p>
+                <p className="text-[10px] font-black text-accent uppercase tracking-tighter mb-1">Collected</p>
+                <p className="text-2xl font-bold tracking-tight">₹{stats.monthlyCollection.toLocaleString('en-IN')}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-destructive uppercase">Pending</p>
-                <p className="text-xl font-bold">₹{stats.monthlyPending.toLocaleString('en-IN')}</p>
+                <p className="text-[10px] font-black text-destructive uppercase tracking-tighter mb-1">Pending</p>
+                <p className="text-2xl font-bold tracking-tight">₹{stats.monthlyPending.toLocaleString('en-IN')}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-muted/30 border-none shadow-sm">
-          <CardHeader className="py-4">
-            <CardTitle className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+        <Card className="bg-white border-none shadow-sm flex flex-col justify-center py-2">
+          <CardHeader className="py-2">
+            <CardTitle className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-wider">
               <Wallet className="h-4 w-4" /> Historical Recovery
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pb-4">
              <div>
-                <p className="text-[10px] font-bold text-primary uppercase">Total Cash Liquidated</p>
-                <p className="text-xl font-bold">₹{stats.totalReceived.toLocaleString('en-IN')}</p>
+                <p className="text-[10px] font-black text-primary uppercase tracking-tighter mb-1">Total Cash Liquidated</p>
+                <p className="text-2xl font-bold tracking-tight">₹{stats.totalReceived.toLocaleString('en-IN')}</p>
               </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-primary text-primary-foreground border-none shadow-premium">
-          <CardHeader className="py-4">
-            <CardTitle className="text-xs font-bold uppercase opacity-70 flex items-center gap-2">
+        <Card className="bg-primary text-primary-foreground border-none shadow-premium flex flex-col justify-center py-2 min-h-[120px]">
+          <CardHeader className="py-2">
+            <CardTitle className="text-[11px] font-black uppercase opacity-70 flex items-center gap-2 tracking-wider">
               <TrendingUp className="h-4 w-4" /> Gross Ledger Volume
             </CardTitle>
           </CardHeader>
-          <CardContent>
-             <p className="text-2xl font-bold">₹{stats.totalBusiness.toLocaleString('en-IN')}</p>
-             <p className="text-[10px] opacity-70 font-medium">Combined Paid + Outstanding</p>
+          <CardContent className="pb-4">
+             <p className="text-3xl font-bold tracking-tight">₹{stats.totalBusiness.toLocaleString('en-IN')}</p>
+             <p className="text-[10px] opacity-70 font-bold uppercase mt-1">Combined Paid + Outstanding</p>
           </CardContent>
         </Card>
       </div>
@@ -276,4 +276,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
