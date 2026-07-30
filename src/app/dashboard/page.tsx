@@ -9,7 +9,8 @@ import {
   IndianRupee, 
   TrendingUp, 
   Calendar, 
-  Clock 
+  Clock,
+  AlertCircle
 } from 'lucide-react';
 import { 
   BarChart, 
@@ -24,6 +25,7 @@ import {
 } from 'recharts';
 import { startOfDay, startOfMonth } from 'date-fns';
 import type { Customer } from '@/types';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 function StatCard({ title, value, icon: Icon, description, variant = 'default' }: any) {
   return (
@@ -46,14 +48,14 @@ function StatCard({ title, value, icon: Icon, description, variant = 'default' }
 
 export default function DashboardPage() {
   const firestore = useFirestore();
-  const { user, isUserLoading } = useUser();
+  const { user, isUserLoading, userError } = useUser();
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'customers'));
   }, [firestore, user]);
 
-  const { data: customers } = useCollection<Customer>(customersQuery as any);
+  const { data: customers, error: collectionError, isLoading: isCollectionLoading } = useCollection<Customer>(customersQuery as any);
 
   const stats = useMemo(() => {
     if (!customers) return {
@@ -96,7 +98,29 @@ export default function DashboardPage() {
     { name: 'Sun', collection: 3490, pending: 4300 },
   ];
 
-  if (isUserLoading) return <div className="p-8 text-center">Loading Admin Session...</div>;
+  if (isUserLoading || isCollectionLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh]">
+        <Clock className="h-8 w-8 animate-spin text-primary mb-4" />
+        <p className="text-muted-foreground font-medium text-lg">Loading Admin Ledger...</p>
+      </div>
+    );
+  }
+
+  if (collectionError) {
+    return (
+      <div className="container mx-auto py-8 px-4">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Permission Error</AlertTitle>
+          <AlertDescription>
+            The system encountered a security permissions error while fetching data. 
+            This usually happens during the initial setup. Please wait a moment and refresh the page.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
