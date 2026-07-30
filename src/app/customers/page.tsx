@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -29,9 +29,9 @@ export default function CustomersPage() {
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
+    // BK User (Admin) sees all customers in the system
     return query(
       collection(firestore, 'customers'), 
-      where('creatorId', '==', user.uid),
       orderBy('name', 'asc')
     );
   }, [firestore, user]);
@@ -55,7 +55,7 @@ export default function CustomersPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold font-headline">Customer Management</h1>
-          <p className="text-muted-foreground">Manage your customer database and ledgers.</p>
+          <p className="text-muted-foreground">Manage the entire database with full administrative access.</p>
         </div>
         <Button className="font-bold shadow-lg">
           <UserPlus className="mr-2 h-4 w-4" />

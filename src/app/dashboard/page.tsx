@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
@@ -53,7 +53,8 @@ export default function DashboardPage() {
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'customers'), where('creatorId', '==', user.uid));
+    // BK User (Admin) sees all customers
+    return query(collection(firestore, 'customers'));
   }, [firestore, user]);
 
   const { data: customers } = useCollection<Customer>(customersQuery as any);
@@ -107,7 +108,7 @@ export default function DashboardPage() {
     <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
       <div>
         <h1 className="text-3xl font-bold font-headline">Business Overview</h1>
-        <p className="text-muted-foreground">Welcome back, BK. Here's what's happening today.</p>
+        <p className="text-muted-foreground">Welcome back, BK. You have full administrative control.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

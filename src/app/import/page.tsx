@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -72,8 +71,8 @@ export default function ImportPage() {
         
         if (!name || !mobile) continue;
 
-        // Simplified logic: Check for existing customer by mobile
-        const q = query(collection(firestore, 'customers'), where('mobile', '==', mobile), where('creatorId', '==', user.uid));
+        // Check for existing customer across the entire system
+        const q = query(collection(firestore, 'customers'), where('mobile', '==', mobile));
         const existingDocs = await getDocs(q);
         
         const customerData = {
@@ -125,7 +124,7 @@ export default function ImportPage() {
         </div>
         <h1 className="text-4xl font-bold font-headline">Import Ledger</h1>
         <p className="text-muted-foreground text-lg">
-          Migrate your business from Excel or CSV. We'll automatically handle balances and history.
+          Migrate your business from Excel or CSV. You have full system-wide permissions.
         </p>
       </div>
 
@@ -178,10 +177,9 @@ export default function ImportPage() {
           Important Notes
         </h3>
         <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-          <li>Ensure column headers are present (Name, Mobile, Balance).</li>
-          <li>Duplicate mobile numbers will result in records being merged/updated.</li>
-          <li>Balances will be recalculated based on the imported transaction history.</li>
-          <li>The import process may take a few minutes for thousands of records.</li>
+          <li>System-wide duplicate detection is active (by mobile number).</li>
+          <li>Duplicate records will be merged into the existing customer entry.</li>
+          <li>You are currently operating with full administrative write access.</li>
         </ul>
       </div>
     </div>
