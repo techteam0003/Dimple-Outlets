@@ -163,7 +163,11 @@ export default function CustomersPage() {
             </SelectTrigger>
             <SelectContent className="max-h-[300px]">
               {customers?.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
+                <SelectItem 
+                  key={c.id} 
+                  value={c.id}
+                  className="focus:bg-primary/10 focus:text-primary transition-colors cursor-pointer"
+                >
                   {c.name} {c.mobile ? `(${c.mobile})` : ''}
                 </SelectItem>
               ))}

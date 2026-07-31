@@ -1,12 +1,11 @@
-
 'use client';
 
 import { useMemo, useState } from 'react';
-import { collection, query, where, orderBy, addDoc, updateDoc, increment, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, addDoc, updateDoc, increment, doc, writeBatch } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { History, IndianRupee, Clock, Calendar, Plus, Search, UserPlus, Box } from 'lucide-react';
+import { History, IndianRupee, Clock, Calendar, Plus, Search, UserPlus, Box, Wallet } from 'lucide-react';
 import { startOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -41,7 +40,6 @@ export default function DailyCollectionPage() {
 
   const today = useMemo(() => startOfDay(new Date()).toISOString(), []);
 
-  // Use collectionGroup in real-time if indexed, but for now we aggregate from customers
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'customers'), orderBy('name', 'asc'));
@@ -49,38 +47,44 @@ export default function DailyCollectionPage() {
 
   const { data: customers } = useCollection<Customer>(customersQuery as any);
 
+  const selectedCustomer = useMemo(() => {
+    return customers?.find(c => c.id === selectedCustomerId);
+  }, [customers, selectedCustomerId]);
+
   const handleTransaction = async () => {
     if (!firestore || !user) return;
     setIsSubmitting(true);
 
     try {
       let targetCustomerId = selectedCustomerId;
-      let targetCustomer = customers?.find(c => c.id === selectedCustomerId);
+      let targetCustomer = selectedCustomer;
 
       const batch = writeBatch(firestore);
 
       // Handle New Customer Creation if needed
-      if (isNewCustomer || !selectedCustomerId) {
+      if (isNewCustomer) {
         if (!formData.name || !formData.mobile) {
           throw new Error("Name and Mobile are required for new customers.");
         }
         const newCustRef = doc(collection(firestore, 'customers'));
         targetCustomerId = newCustRef.id;
+        const openingBal = 0; // Can be expanded to take input if needed
+        
         batch.set(newCustRef, {
           creatorId: user.uid,
           name: formData.name,
           mobile: formData.mobile,
           address: '',
-          openingBalance: 0,
-          currentBalance: 0,
+          openingBalance: openingBal,
+          currentBalance: openingBal,
           totalReceived: 0,
-          totalPending: 0,
+          totalPending: openingBal,
           totalCrates: 0,
           notes: 'Added from Daily Collection',
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          lastTransactionDate: null
         });
-        // Dummy target for balance calculation
-        targetCustomer = { currentBalance: 0 } as any;
+        targetCustomer = { currentBalance: openingBal } as any;
       }
 
       if (!targetCustomerId) throw new Error("Please select or create a customer.");
@@ -208,7 +212,7 @@ export default function DailyCollectionPage() {
                 <Button 
                   variant="ghost" 
                   size="sm" 
-                  className="text-xs h-7" 
+                  className="text-xs h-7 text-primary hover:text-primary hover:bg-primary/10" 
                   onClick={() => setIsNewCustomer(!isNewCustomer)}
                 >
                   {isNewCustomer ? "Select Existing" : "Add New Customer"}
@@ -216,16 +220,34 @@ export default function DailyCollectionPage() {
               </div>
 
               {!isNewCustomer ? (
-                <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                  <SelectTrigger className="h-12">
-                    <SelectValue placeholder="Search & Select Customer..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[300px]">
-                    {customers?.map(c => (
-                      <SelectItem key={c.id} value={c.id}>{c.name} ({c.mobile})</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="space-y-4">
+                  <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                    <SelectTrigger className="h-12">
+                      <SelectValue placeholder="Search & Select Customer..." />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[300px]">
+                      {customers?.map(c => (
+                        <SelectItem 
+                          key={c.id} 
+                          value={c.id}
+                          className="focus:bg-primary/10 focus:text-primary transition-colors cursor-pointer"
+                        >
+                          {c.name} {c.mobile ? `(${c.mobile})` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  
+                  {selectedCustomer && (
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border animate-in fade-in zoom-in duration-200">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Wallet className="h-4 w-4" />
+                        <span>Current Outstanding Balance:</span>
+                      </div>
+                      <span className="font-bold text-destructive">₹{selectedCustomer.currentBalance.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-4 animate-in slide-in-from-top-2">
                    <div className="space-y-2">
@@ -257,15 +279,15 @@ export default function DailyCollectionPage() {
 
             <div className="grid grid-cols-3 gap-4">
                <div className="space-y-2">
-                 <Label className="font-bold flex items-center gap-1 text-primary"><Box className="h-3 w-3" /> No. of Crates</Label>
+                 <Label className="font-bold flex items-center gap-1 text-primary"><Box className="h-3 w-3" /> Crates</Label>
                  <Input type="number" placeholder="0" value={formData.crates} onChange={e => setFormData({...formData, crates: e.target.value})} />
                </div>
                <div className="space-y-2">
-                 <Label className="font-bold text-accent">Cash (Payment)</Label>
+                 <Label className="font-bold text-accent">Cash In</Label>
                  <Input type="number" placeholder="₹0" value={formData.cash} onChange={e => setFormData({...formData, cash: e.target.value})} />
                </div>
                <div className="space-y-2">
-                 <Label className="font-bold text-destructive">Goods Value (Charge)</Label>
+                 <Label className="font-bold text-destructive">Charge</Label>
                  <Input type="number" placeholder="₹0" value={formData.charge} onChange={e => setFormData({...formData, charge: e.target.value})} />
                </div>
             </div>
