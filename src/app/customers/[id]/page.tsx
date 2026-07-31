@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
@@ -10,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Phone, 
@@ -24,27 +22,10 @@ import {
   FileText,
   Pencil,
   Trash2,
-  AlertTriangle,
-  Box
+  Box,
+  IndianRupee,
+  ArrowRight
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import type { Customer, Transaction } from '@/types';
 
 export default function CustomerDetailPage() {
@@ -94,6 +75,12 @@ export default function CustomerDetailPage() {
       });
     }
   }, [customer]);
+
+  const projectedNewBalance = useMemo(() => {
+    if (!customer) return 0;
+    const val = Number(amount) || 0;
+    return isAddingPayment ? customer.currentBalance - val : customer.currentBalance + val;
+  }, [customer, amount, isAddingPayment]);
 
   const handleTransaction = async (type: 'payment' | 'charge') => {
     if (!firestore || !customer || !amount) return;
@@ -156,53 +143,6 @@ export default function CustomerDetailPage() {
     }
   };
 
-  const handleDeleteCustomer = async () => {
-    if (!firestore || !customer) return;
-    try {
-      const batch = writeBatch(firestore);
-      const transSnap = await getDocs(collection(firestore, 'customers', customer.id, 'transactions'));
-      transSnap.forEach((doc) => batch.delete(doc.ref));
-      await batch.commit();
-
-      await deleteDoc(customerRef as any);
-      toast({ title: "Customer Deleted", description: `${customer.name} has been removed from records.` });
-      router.push('/customers');
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    }
-  };
-
-  const handleDeleteTransaction = async (transactionId: string) => {
-    if (!firestore || !customer) return;
-    const trans = transactions?.find(t => t.id === transactionId);
-    if (!trans) return;
-
-    try {
-      const batch = writeBatch(firestore);
-      
-      const balanceAdj = trans.type === 'payment' ? trans.cashReceived : -trans.amountGiven;
-      const receivedAdj = trans.type === 'payment' ? -trans.cashReceived : 0;
-      const pendingAdj = trans.type === 'charge' ? -trans.amountGiven : trans.cashReceived;
-      const cratesAdj = -(trans.crates || 0);
-
-      batch.update(customerRef as any, {
-        currentBalance: increment(balanceAdj),
-        totalReceived: increment(receivedAdj),
-        totalPending: increment(pendingAdj),
-        totalCrates: increment(cratesAdj)
-      });
-
-      const transDocRef = doc(firestore, 'customers', customer.id, 'transactions', transactionId);
-      batch.delete(transDocRef);
-
-      await batch.commit();
-      toast({ title: "Transaction Deleted", description: "Ledger has been corrected." });
-      setIsDeletingTransaction(null);
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    }
-  };
-
   if (isLoading) return <div className="p-8 text-center">Loading Ledger...</div>;
   if (!customer) return <div className="p-8 text-center">Customer not found.</div>;
 
@@ -235,7 +175,7 @@ export default function CustomerDetailPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card className="bg-primary text-primary-foreground border-none shadow-premium">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase opacity-70 tracking-widest">Current Balance</CardTitle>
+            <CardTitle className="text-xs font-bold uppercase opacity-70 tracking-widest">Current Total Balance</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">₹{customer.currentBalance.toLocaleString('en-IN')}</div>
@@ -253,23 +193,23 @@ export default function CustomerDetailPage() {
         </Card>
         <Card className="shadow-premium border-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Crates with Cust.</CardTitle>
+            <CardTitle className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Crates Balance</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold flex items-center gap-2">
               <Box className="h-6 w-6 text-primary" />
               {customer.totalCrates || 0}
             </div>
-            <p className="text-xs text-muted-foreground mt-1 font-medium">Net crates balance</p>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">Net crates with customer</p>
           </CardContent>
         </Card>
         <Card className="shadow-premium border-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Opening Bal.</CardTitle>
+            <CardTitle className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Initial Debt</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">₹{customer.openingBalance.toLocaleString('en-IN')}</div>
-            <p className="text-xs text-muted-foreground mt-1 font-medium">Initial debt amount</p>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">Opening balance</p>
           </CardContent>
         </Card>
       </div>
@@ -279,20 +219,20 @@ export default function CustomerDetailPage() {
           <Plus className="mr-2 h-6 w-6" /> Receive Payment
         </Button>
         <Button className="flex-1 h-14 text-lg font-bold bg-destructive hover:bg-destructive/90 shadow-lg" onClick={() => { setIsAddingCharge(true); setIsAddingPayment(false); }}>
-          <Minus className="mr-2 h-6 w-6" /> Add New Charge
+          <Minus className="mr-2 h-6 w-6" /> Add Balance Entry
         </Button>
       </div>
 
       {(isAddingPayment || isAddingCharge) && (
         <Card className="border-2 border-primary shadow-2xl animate-in slide-in-from-top duration-300">
           <CardHeader>
-            <CardTitle className="font-headline">Record {isAddingPayment ? 'Payment' : 'Charge'}</CardTitle>
-            <CardDescription>Enter details below to update the ledger.</CardDescription>
+            <CardTitle className="font-headline">Record {isAddingPayment ? 'Payment' : 'Order Balance'}</CardTitle>
+            <CardDescription>Enter values below to update the ledger.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               <div className="space-y-2">
-                <Label className="font-bold">Amount (₹)</Label>
+                <Label className="font-bold">{isAddingPayment ? 'Cash Received (₹)' : 'Balance / Order Value (₹)'}</Label>
                 <Input 
                   type="number" 
                   placeholder="0.00" 
@@ -330,10 +270,27 @@ export default function CustomerDetailPage() {
                 />
               </div>
             </div>
+
+            <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20">
+              <div className="flex items-center gap-3">
+                <div className={`h-10 w-10 rounded-full flex items-center justify-center ${isAddingPayment ? 'bg-accent/10 text-accent' : 'bg-destructive/10 text-destructive'}`}>
+                  <IndianRupee className="h-5 w-5" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">New Total Balance Calculation</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">₹{customer.currentBalance.toLocaleString('en-IN')}</span>
+                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                    <span className={`text-xl font-black ${isAddingPayment ? 'text-accent' : 'text-destructive'}`}>₹{projectedNewBalance.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="flex justify-end gap-3 pt-4">
               <Button variant="outline" onClick={() => { setIsAddingPayment(false); setIsAddingCharge(false); }}>Cancel</Button>
               <Button size="lg" className="font-bold px-8" onClick={() => handleTransaction(isAddingPayment ? 'payment' : 'charge')}>
-                Confirm Transaction
+                Confirm Entry
               </Button>
             </div>
           </CardContent>
@@ -410,8 +367,6 @@ export default function CustomerDetailPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Re-using logic from your previous prompts for edit/delete dialogs... */}
     </div>
   );
 }

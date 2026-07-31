@@ -1,19 +1,18 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { collection, query, orderBy, addDoc, updateDoc, increment, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, increment, doc, writeBatch } from 'firebase/firestore';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { History, IndianRupee, Clock, Calendar, Plus, Search, UserPlus, Box, Wallet } from 'lucide-react';
+import { History, Clock, Calendar, Plus, Box, Wallet, IndianRupee, ArrowRight } from 'lucide-react';
 import { startOfDay } from 'date-fns';
-import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import type { Customer, Transaction } from '@/types';
+import type { Customer } from '@/types';
 
 export default function DailyCollectionPage() {
   const firestore = useFirestore();
@@ -38,8 +37,6 @@ export default function DailyCollectionPage() {
     notes: ''
   });
 
-  const today = useMemo(() => startOfDay(new Date()).toISOString(), []);
-
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'customers'), orderBy('name', 'asc'));
@@ -51,6 +48,13 @@ export default function DailyCollectionPage() {
     return customers?.find(c => c.id === selectedCustomerId);
   }, [customers, selectedCustomerId]);
 
+  const projectedTotalBalance = useMemo(() => {
+    const prevBal = selectedCustomer?.currentBalance || 0;
+    const cash = Number(formData.cash) || 0;
+    const charge = Number(formData.charge) || 0;
+    return prevBal + charge - cash;
+  }, [selectedCustomer, formData.cash, formData.charge]);
+
   const handleTransaction = async () => {
     if (!firestore || !user) return;
     setIsSubmitting(true);
@@ -61,30 +65,28 @@ export default function DailyCollectionPage() {
 
       const batch = writeBatch(firestore);
 
-      // Handle New Customer Creation if needed
       if (isNewCustomer) {
         if (!formData.name || !formData.mobile) {
           throw new Error("Name and Mobile are required for new customers.");
         }
         const newCustRef = doc(collection(firestore, 'customers'));
         targetCustomerId = newCustRef.id;
-        const openingBal = 0; // Can be expanded to take input if needed
         
         batch.set(newCustRef, {
           creatorId: user.uid,
           name: formData.name,
           mobile: formData.mobile,
           address: '',
-          openingBalance: openingBal,
-          currentBalance: openingBal,
+          openingBalance: 0,
+          currentBalance: 0,
           totalReceived: 0,
-          totalPending: openingBal,
+          totalPending: 0,
           totalCrates: 0,
           notes: 'Added from Daily Collection',
           createdAt: new Date().toISOString(),
           lastTransactionDate: null
         });
-        targetCustomer = { currentBalance: openingBal } as any;
+        targetCustomer = { currentBalance: 0 } as any;
       }
 
       if (!targetCustomerId) throw new Error("Please select or create a customer.");
@@ -197,12 +199,11 @@ export default function DailyCollectionPage() {
         </CardContent>
       </Card>
 
-      {/* New Transaction Modal */}
       <Dialog open={isModalOpen} onOpenChange={(open) => { setIsModalOpen(open); if(!open) resetForm(); }}>
         <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-headline text-2xl">New Transaction</DialogTitle>
-            <DialogDescription>Select a customer or add a new one to record a transaction.</DialogDescription>
+            <DialogDescription>Record a new firm entry or payment received.</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-6 py-4">
@@ -242,7 +243,7 @@ export default function DailyCollectionPage() {
                     <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border animate-in fade-in zoom-in duration-200">
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Wallet className="h-4 w-4" />
-                        <span>Current Outstanding Balance:</span>
+                        <span>Previous Outstanding Balance:</span>
                       </div>
                       <span className="font-bold text-destructive">₹{selectedCustomer.currentBalance.toLocaleString('en-IN')}</span>
                     </div>
@@ -287,10 +288,28 @@ export default function DailyCollectionPage() {
                  <Input type="number" placeholder="₹0" value={formData.cash} onChange={e => setFormData({...formData, cash: e.target.value})} />
                </div>
                <div className="space-y-2">
-                 <Label className="font-bold text-destructive">Charge</Label>
+                 <Label className="font-bold text-destructive">Balance (Order Value)</Label>
                  <Input type="number" placeholder="₹0" value={formData.charge} onChange={e => setFormData({...formData, charge: e.target.value})} />
                </div>
             </div>
+
+            {selectedCustomer && (
+              <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20 animate-in fade-in slide-in-from-bottom-2">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                    <IndianRupee className="h-5 w-5" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Projected New Total Balance</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">₹{selectedCustomer.currentBalance.toLocaleString('en-IN')}</span>
+                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                      <span className="text-lg font-black text-destructive">₹{projectedTotalBalance.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label className="font-bold text-xs uppercase opacity-70">Internal Remarks</Label>
