@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Customer": {
@@ -13,6 +14,7 @@
         "currentBalance": { "type": "number" },
         "totalReceived": { "type": "number" },
         "totalPending": { "type": "number" },
+        "totalCrates": { "type": "number", "description": "Total crates currently with the customer" },
         "lastTransactionDate": { "type": "string", "format": "date-time" },
         "notes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -25,15 +27,18 @@
       "properties": {
         "id": { "type": "string" },
         "customerId": { "type": "string" },
-        "type": { "type": "string", "enum": ["payment", "charge"] },
+        "type": { "type": "string", "enum": ["payment", "charge", "ledger_entry"] },
         "amount": { "type": "number" },
-        "billNumbers": { "type": "string", "description": "Comma-separated bill numbers for the transaction" },
+        "amountGiven": { "type": "number", "description": "Value of goods/credit given" },
+        "cashReceived": { "type": "number", "description": "Payment received" },
+        "crates": { "type": "number", "description": "Number of crates in this transaction" },
+        "billNumbers": { "type": "string", "description": "Comma-separated bill numbers" },
         "date": { "type": "string", "format": "date-time" },
         "previousBalance": { "type": "number" },
         "newBalance": { "type": "number" },
         "notes": { "type": "string" }
       },
-      "required": ["id", "customerId", "type", "amount", "date"]
+      "required": ["id", "customerId", "type", "date"]
     }
   },
   "auth": {

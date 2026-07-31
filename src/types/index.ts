@@ -9,6 +9,7 @@ export type Customer = {
   currentBalance: number;
   totalReceived: number;
   totalPending: number;
+  totalCrates?: number;
   lastTransactionDate: string | null;
   notes: string;
   createdAt: string;
@@ -23,6 +24,7 @@ export type Transaction = {
   amount: number;
   amountGiven: number; // Charge/Debit
   cashReceived: number; // Payment/Credit
+  crates?: number;
   billNumbers?: string;
   date: string;
   previousBalance: number;
