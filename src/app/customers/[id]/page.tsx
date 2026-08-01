@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { 
   Phone, 
   MapPin, 
@@ -17,13 +18,11 @@ import {
   Calendar,
   Printer,
   Plus,
-  Minus,
   History,
   FileText,
   Pencil,
   Trash2,
   Box,
-  IndianRupee,
   ArrowRight
 } from 'lucide-react';
 import type { Customer, Transaction } from '@/types';
@@ -38,6 +37,18 @@ export default function CustomerDetailPage() {
   const [isEditingCustomer, setIsEditingCustomer] = useState(false);
   const [isDeletingCustomer, setIsDeletingCustomer] = useState(false);
   
+  // Edit Transaction State
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [editTransForm, setEditTransForm] = useState({
+    totalAmount: '',
+    amountReceived: '',
+    crates: '',
+    billNumbers: '',
+    notes: '',
+    date: ''
+  });
+
+  // Add Transaction Form State
   const [totalAmount, setTotalAmount] = useState('');
   const [amountReceived, setAmountReceived] = useState('');
   const [billNumbers, setBillNumbers] = useState('');
@@ -75,7 +86,22 @@ export default function CustomerDetailPage() {
     }
   }, [customer]);
 
+  useEffect(() => {
+    if (editingTransaction) {
+      setEditTransForm({
+        totalAmount: editingTransaction.amountGiven.toString(),
+        amountReceived: editingTransaction.cashReceived.toString(),
+        crates: (editingTransaction.crates || 0).toString(),
+        billNumbers: editingTransaction.billNumbers || '',
+        notes: editingTransaction.notes || '',
+        date: editingTransaction.date.split('T')[0]
+      });
+    }
+  }, [editingTransaction]);
+
   const restBalance = customer?.currentBalance || 0;
+  
+  // Logic for Add Form
   const todaysPending = useMemo(() => {
     const total = Number(totalAmount) || 0;
     const received = Number(amountReceived) || 0;
@@ -85,6 +111,13 @@ export default function CustomerDetailPage() {
   const finalBalance = useMemo(() => {
     return restBalance + todaysPending;
   }, [restBalance, todaysPending]);
+
+  // Logic for Edit Form
+  const editTodaysPending = useMemo(() => {
+    const total = Number(editTransForm.totalAmount) || 0;
+    const received = Number(editTransForm.amountReceived) || 0;
+    return total - received;
+  }, [editTransForm.totalAmount, editTransForm.amountReceived]);
 
   const handleTransaction = async () => {
     if (!firestore || !customer) return;
@@ -97,8 +130,10 @@ export default function CustomerDetailPage() {
       const prevBal = customer.currentBalance;
       const now = new Date().toISOString();
       
-      const transRef = collection(firestore, 'customers', customer.id, 'transactions');
-      await addDoc(transRef, {
+      const batch = writeBatch(firestore);
+      const transRef = doc(collection(firestore, 'customers', customer.id, 'transactions'));
+      
+      batch.set(transRef, {
         customerId: customer.id,
         type: 'ledger_entry',
         amount: total || received,
@@ -112,7 +147,7 @@ export default function CustomerDetailPage() {
         notes: notes || 'Ledger Entry'
       });
 
-      await updateDoc(customerRef as any, {
+      batch.update(customerRef as any, {
         currentBalance: finalBalance,
         totalReceived: increment(received),
         lastTransactionDate: now,
@@ -120,9 +155,53 @@ export default function CustomerDetailPage() {
         totalCrates: increment(crateVal)
       });
 
+      await batch.commit();
       toast({ title: "Transaction Successful", description: `Recorded entry for ₹${total}.` });
       resetForm();
       setIsAddingTransaction(false);
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleUpdateTransaction = async () => {
+    if (!firestore || !customer || !editingTransaction) return;
+
+    const newTotal = Number(editTransForm.totalAmount) || 0;
+    const newReceived = Number(editTransForm.amountReceived) || 0;
+    const newCrateVal = Number(editTransForm.crates) || 0;
+
+    const oldTotal = editingTransaction.amountGiven;
+    const oldReceived = editingTransaction.cashReceived;
+    const oldCrateVal = editingTransaction.crates || 0;
+
+    try {
+      const batch = writeBatch(firestore);
+      const tRef = doc(firestore, 'customers', customer.id, 'transactions', editingTransaction.id);
+
+      // We don't recalculate the entire chain's running balance here for performance, 
+      // but we update the Customer summary totals correctly.
+      batch.update(tRef, {
+        amountGiven: newTotal,
+        cashReceived: newReceived,
+        crates: newCrateVal,
+        billNumbers: editTransForm.billNumbers,
+        notes: editTransForm.notes,
+        date: new Date(editTransForm.date).toISOString(),
+        amount: newTotal || newReceived,
+        newBalance: editingTransaction.previousBalance + newTotal - newReceived
+      });
+
+      batch.update(customerRef as any, {
+        currentBalance: increment((newTotal - oldTotal) - (newReceived - oldReceived)),
+        totalReceived: increment(newReceived - oldReceived),
+        totalPending: increment((newTotal - newReceived) - (oldTotal - oldReceived)),
+        totalCrates: increment(newCrateVal - oldCrateVal)
+      });
+
+      await batch.commit();
+      toast({ title: "Updated", description: "Transaction corrected successfully." });
+      setEditingTransaction(null);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
@@ -243,32 +322,32 @@ export default function CustomerDetailPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="font-bold">Total Amount (₹)</Label>
+                <Label className="font-bold uppercase text-xs tracking-widest text-muted-foreground">Total Amount</Label>
                 <Input 
                   type="number" 
                   placeholder="0.00" 
                   value={totalAmount} 
                   onChange={(e) => setTotalAmount(e.target.value)}
-                  className="h-12 text-lg"
+                  className="h-12 text-lg font-bold"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="font-bold text-accent">Amount Received (₹)</Label>
+                <Label className="font-bold uppercase text-xs tracking-widest text-accent">Amount Received</Label>
                 <Input 
                   type="number" 
                   placeholder="0.00" 
                   value={amountReceived} 
                   onChange={(e) => setAmountReceived(e.target.value)}
-                  className="h-12 text-lg"
+                  className="h-12 text-lg font-bold text-accent"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="font-bold text-destructive">Balance (Total)</Label>
+                <Label className="font-bold uppercase text-xs tracking-widest text-destructive">Balance</Label>
                 <Input 
                   type="number" 
                   readOnly
                   value={finalBalance}
-                  className="h-12 text-lg bg-muted font-black text-destructive"
+                  className="h-12 text-lg bg-muted font-black text-destructive border-destructive/30"
                 />
               </div>
             </div>
@@ -301,7 +380,7 @@ export default function CustomerDetailPage() {
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex flex-col text-sm">
-                  <span className="text-muted-foreground">Rest Balance: <span className="text-foreground font-bold">₹{restBalance.toLocaleString('en-IN')}</span></span>
+                  <span className="text-muted-foreground">Rest Balance (Pending): <span className="text-foreground font-bold">₹{restBalance.toLocaleString('en-IN')}</span></span>
                   <span className="text-muted-foreground">Today's Pending: <span className="text-foreground font-bold">₹{todaysPending.toLocaleString('en-IN')}</span></span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -383,22 +462,28 @@ export default function CustomerDetailPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={async () => {
-                         if(confirm("Are you sure you want to delete this transaction?")) {
-                            const batch = writeBatch(firestore);
-                            const tRef = doc(firestore, 'customers', customer.id, 'transactions', t.id);
-                            batch.delete(tRef);
-                            batch.update(doc(firestore, 'customers', customer.id), {
-                               currentBalance: increment(-(t.amountGiven - t.cashReceived)),
-                               totalReceived: increment(-t.cashReceived),
-                               totalCrates: increment(-(t.crates || 0))
-                            });
-                            await batch.commit();
-                            toast({ title: "Deleted", description: "Transaction removed and balance updated." });
-                         }
-                      }}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => setEditingTransaction(t)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={async () => {
+                           if(confirm("Are you sure you want to delete this transaction?")) {
+                              const batch = writeBatch(firestore);
+                              const tRef = doc(firestore, 'customers', customer.id, 'transactions', t.id);
+                              batch.delete(tRef);
+                              batch.update(doc(firestore, 'customers', customer.id), {
+                                 currentBalance: increment(-(t.amountGiven - t.cashReceived)),
+                                 totalReceived: increment(-t.cashReceived),
+                                 totalCrates: increment(-(t.crates || 0)),
+                                 totalPending: increment(-(t.amountGiven - t.cashReceived))
+                              });
+                              await batch.commit();
+                              toast({ title: "Deleted", description: "Transaction removed and balance updated." });
+                           }
+                        }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -407,6 +492,88 @@ export default function CustomerDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Edit Transaction Dialog */}
+      <Dialog open={!!editingTransaction} onOpenChange={(open) => !open && setEditingTransaction(null)}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Edit Transaction</DialogTitle>
+            <DialogDescription>Correct any mistakes in the recorded transaction.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-6 py-4">
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Date</Label>
+                  <Input type="date" value={editTransForm.date} onChange={e => setEditTransForm({...editTransForm, date: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Crates</Label>
+                  <Input type="number" value={editTransForm.crates} onChange={e => setEditTransForm({...editTransForm, crates: e.target.value})} />
+                </div>
+             </div>
+             <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-black uppercase text-muted-foreground">Total Amount</Label>
+                  <Input type="number" value={editTransForm.totalAmount} onChange={e => setEditTransForm({...editTransForm, totalAmount: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-black uppercase text-accent">Amount Received</Label>
+                  <Input type="number" value={editTransForm.amountReceived} onChange={e => setEditTransForm({...editTransForm, amountReceived: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-black uppercase text-destructive">Today's Balance</Label>
+                  <Input 
+                    type="number" 
+                    readOnly 
+                    value={editTodaysPending} 
+                    className="bg-muted font-bold text-destructive"
+                  />
+                </div>
+             </div>
+             <div className="space-y-2">
+                <Label>Bill Numbers</Label>
+                <Input value={editTransForm.billNumbers} onChange={e => setEditTransForm({...editTransForm, billNumbers: e.target.value})} />
+             </div>
+             <div className="space-y-2">
+                <Label>Remarks</Label>
+                <Input value={editTransForm.notes} onChange={e => setEditTransForm({...editTransForm, notes: e.target.value})} />
+             </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditingTransaction(null)}>Cancel</Button>
+            <Button onClick={handleUpdateTransaction}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Profile Edit Dialog */}
+      <Dialog open={isEditingCustomer} onOpenChange={setIsEditingCustomer}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Customer Profile</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Mobile</Label>
+              <Input value={editForm.mobile} onChange={e => setEditForm({...editForm, mobile: e.target.value})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Address</Label>
+              <Input value={editForm.address} onChange={e => setEditForm({...editForm, address: e.target.value})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Internal Remarks</Label>
+              <Input value={editForm.notes} onChange={e => setEditForm({...editForm, notes: e.target.value})} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setIsEditingCustomer(false)}>Cancel</Button>
+            <Button onClick={handleUpdateCustomer}>Save Profile</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
