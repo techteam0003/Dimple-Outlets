@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, addDoc, updateDoc, increment, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
+import { doc, collection, query, orderBy, addDoc, updateDoc, increment, deleteDoc, writeBatch } from 'firebase/firestore';
 import { useDoc, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,13 +34,12 @@ export default function CustomerDetailPage() {
   const router = useRouter();
   const { toast } = useToast();
   
-  const [isAddingPayment, setIsAddingPayment] = useState(false);
-  const [isAddingCharge, setIsAddingCharge] = useState(false);
+  const [isAddingTransaction, setIsAddingTransaction] = useState(false);
   const [isEditingCustomer, setIsEditingCustomer] = useState(false);
   const [isDeletingCustomer, setIsDeletingCustomer] = useState(false);
-  const [isDeletingTransaction, setIsDeletingTransaction] = useState<string | null>(null);
   
-  const [amount, setAmount] = useState('');
+  const [totalAmount, setTotalAmount] = useState('');
+  const [amountReceived, setAmountReceived] = useState('');
   const [billNumbers, setBillNumbers] = useState('');
   const [crates, setCrates] = useState('');
   const [notes, setNotes] = useState('');
@@ -76,60 +75,65 @@ export default function CustomerDetailPage() {
     }
   }, [customer]);
 
-  const projectedNewBalance = useMemo(() => {
-    if (!customer) return 0;
-    const val = Number(amount) || 0;
-    return isAddingPayment ? customer.currentBalance - val : customer.currentBalance + val;
-  }, [customer, amount, isAddingPayment]);
+  const restBalance = customer?.currentBalance || 0;
+  const todaysPending = useMemo(() => {
+    const total = Number(totalAmount) || 0;
+    const received = Number(amountReceived) || 0;
+    return total - received;
+  }, [totalAmount, amountReceived]);
 
-  const handleTransaction = async (type: 'payment' | 'charge') => {
-    if (!firestore || !customer || !amount) return;
+  const finalBalance = useMemo(() => {
+    return restBalance + todaysPending;
+  }, [restBalance, todaysPending]);
+
+  const handleTransaction = async () => {
+    if (!firestore || !customer) return;
     
-    const val = Number(amount);
+    const total = Number(totalAmount) || 0;
+    const received = Number(amountReceived) || 0;
     const crateVal = Number(crates) || 0;
-    if (isNaN(val) || val <= 0) {
-        toast({ title: "Invalid Amount", description: "Please enter a valid positive number.", variant: "destructive" });
-        return;
-    }
 
     try {
       const prevBal = customer.currentBalance;
-      const newBal = type === 'payment' ? prevBal - val : prevBal + val;
       const now = new Date().toISOString();
       
       const transRef = collection(firestore, 'customers', customer.id, 'transactions');
       await addDoc(transRef, {
         customerId: customer.id,
-        type,
-        amount: val,
-        amountGiven: type === 'charge' ? val : 0,
-        cashReceived: type === 'payment' ? val : 0,
+        type: 'ledger_entry',
+        amount: total || received,
+        amountGiven: total,
+        cashReceived: received,
         crates: crateVal,
         billNumbers,
         date: now,
         previousBalance: prevBal,
-        newBalance: newBal,
-        notes
+        newBalance: finalBalance,
+        notes: notes || 'Ledger Entry'
       });
 
       await updateDoc(customerRef as any, {
-        currentBalance: newBal,
-        totalReceived: type === 'payment' ? increment(val) : increment(0),
+        currentBalance: finalBalance,
+        totalReceived: increment(received),
         lastTransactionDate: now,
-        totalPending: type === 'charge' ? increment(val) : increment(-val),
+        totalPending: increment(total - received),
         totalCrates: increment(crateVal)
       });
 
-      toast({ title: "Transaction Successful", description: `Recorded ${type} of ₹${val}.` });
-      setAmount('');
-      setCrates('');
-      setBillNumbers('');
-      setNotes('');
-      setIsAddingPayment(false);
-      setIsAddingCharge(false);
+      toast({ title: "Transaction Successful", description: `Recorded entry for ₹${total}.` });
+      resetForm();
+      setIsAddingTransaction(false);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
+  };
+
+  const resetForm = () => {
+    setTotalAmount('');
+    setAmountReceived('');
+    setCrates('');
+    setBillNumbers('');
+    setNotes('');
   };
 
   const handleUpdateCustomer = async () => {
@@ -214,35 +218,22 @@ export default function CustomerDetailPage() {
         </Card>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Button className="flex-1 h-14 text-lg font-bold bg-accent hover:bg-accent/90 shadow-lg" onClick={() => { setIsAddingPayment(true); setIsAddingCharge(false); }}>
-          <Plus className="mr-2 h-6 w-6" /> Receive Payment
-        </Button>
-        <Button className="flex-1 h-14 text-lg font-bold bg-destructive hover:bg-destructive/90 shadow-lg" onClick={() => { setIsAddingCharge(true); setIsAddingPayment(false); }}>
-          <Minus className="mr-2 h-6 w-6" /> Add Balance Entry
+      <div className="flex">
+        <Button className="w-full h-14 text-lg font-bold shadow-lg bg-primary hover:bg-primary/90" onClick={() => setIsAddingTransaction(!isAddingTransaction)}>
+          <Plus className="mr-2 h-6 w-6" /> {isAddingTransaction ? 'Close Transaction Form' : 'New Transaction Entry'}
         </Button>
       </div>
 
-      {(isAddingPayment || isAddingCharge) && (
+      {isAddingTransaction && (
         <Card className="border-2 border-primary shadow-2xl animate-in slide-in-from-top duration-300">
           <CardHeader>
-            <CardTitle className="font-headline">Record {isAddingPayment ? 'Payment' : 'Order Balance'}</CardTitle>
-            <CardDescription>Enter values below to update the ledger.</CardDescription>
+            <CardTitle className="font-headline">Add New Transaction</CardTitle>
+            <CardDescription>Enter today's order details and payment to update the ledger.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               <div className="space-y-2">
-                <Label className="font-bold">{isAddingPayment ? 'Cash Received (₹)' : 'Balance / Order Value (₹)'}</Label>
-                <Input 
-                  type="number" 
-                  placeholder="0.00" 
-                  value={amount} 
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="h-12 text-lg"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="font-bold">Crates</Label>
+                <Label className="font-bold flex items-center gap-1"><Box className="h-3 w-3 text-primary" /> Crates</Label>
                 <Input 
                   type="number" 
                   placeholder="0" 
@@ -251,6 +242,38 @@ export default function CustomerDetailPage() {
                   className="h-12"
                 />
               </div>
+              <div className="space-y-2">
+                <Label className="font-bold">Total Amount (₹)</Label>
+                <Input 
+                  type="number" 
+                  placeholder="0.00" 
+                  value={totalAmount} 
+                  onChange={(e) => setTotalAmount(e.target.value)}
+                  className="h-12 text-lg"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="font-bold text-accent">Amount Received (₹)</Label>
+                <Input 
+                  type="number" 
+                  placeholder="0.00" 
+                  value={amountReceived} 
+                  onChange={(e) => setAmountReceived(e.target.value)}
+                  className="h-12 text-lg"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="font-bold text-destructive">Balance (Total)</Label>
+                <Input 
+                  type="number" 
+                  readOnly
+                  value={finalBalance}
+                  className="h-12 text-lg bg-muted font-black text-destructive"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <Label className="font-bold">Bill Number(s)</Label>
                 <Input 
@@ -271,26 +294,30 @@ export default function CustomerDetailPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20">
-              <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-full flex items-center justify-center ${isAddingPayment ? 'bg-accent/10 text-accent' : 'bg-destructive/10 text-destructive'}`}>
-                  <IndianRupee className="h-5 w-5" />
+            <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 space-y-2">
+              <div className="flex justify-between text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                <span>Calculation Logic</span>
+                <span>Customer Debt Summary</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex flex-col text-sm">
+                  <span className="text-muted-foreground">Rest Balance: <span className="text-foreground font-bold">₹{restBalance.toLocaleString('en-IN')}</span></span>
+                  <span className="text-muted-foreground">Today's Pending: <span className="text-foreground font-bold">₹{todaysPending.toLocaleString('en-IN')}</span></span>
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">New Total Balance Calculation</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">₹{customer.currentBalance.toLocaleString('en-IN')}</span>
-                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                    <span className={`text-xl font-black ${isAddingPayment ? 'text-accent' : 'text-destructive'}`}>₹{projectedNewBalance.toLocaleString('en-IN')}</span>
+                <div className="flex items-center gap-3">
+                  <ArrowRight className="h-5 w-5 text-primary" />
+                  <div className="text-right">
+                    <span className="text-[10px] block text-muted-foreground font-bold uppercase">Final Ledger Balance</span>
+                    <span className="text-2xl font-black text-destructive">₹{finalBalance.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="flex justify-end gap-3 pt-4">
-              <Button variant="outline" onClick={() => { setIsAddingPayment(false); setIsAddingCharge(false); }}>Cancel</Button>
-              <Button size="lg" className="font-bold px-8" onClick={() => handleTransaction(isAddingPayment ? 'payment' : 'charge')}>
-                Confirm Entry
+              <Button variant="outline" onClick={() => setIsAddingTransaction(false)}>Cancel</Button>
+              <Button size="lg" className="font-bold px-8" onClick={handleTransaction}>
+                Confirm Transaction
               </Button>
             </div>
           </CardContent>
@@ -356,7 +383,20 @@ export default function CustomerDetailPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => setIsDeletingTransaction(t.id)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={async () => {
+                         if(confirm("Are you sure you want to delete this transaction?")) {
+                            const batch = writeBatch(firestore);
+                            const tRef = doc(firestore, 'customers', customer.id, 'transactions', t.id);
+                            batch.delete(tRef);
+                            batch.update(doc(firestore, 'customers', customer.id), {
+                               currentBalance: increment(-(t.amountGiven - t.cashReceived)),
+                               totalReceived: increment(-t.cashReceived),
+                               totalCrates: increment(-(t.crates || 0))
+                            });
+                            await batch.commit();
+                            toast({ title: "Deleted", description: "Transaction removed and balance updated." });
+                         }
+                      }}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </td>

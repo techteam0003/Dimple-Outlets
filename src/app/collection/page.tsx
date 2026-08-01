@@ -6,7 +6,6 @@ import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebas
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { History, Clock, Calendar, Plus, Box, Wallet, IndianRupee, ArrowRight } from 'lucide-react';
-import { startOfDay } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -32,8 +31,8 @@ export default function DailyCollectionPage() {
     bill2: '',
     bill3: '',
     crates: '',
-    cash: '',
-    charge: '',
+    cash: '', // Amount Received
+    charge: '', // Total Amount
     notes: ''
   });
 
@@ -48,12 +47,16 @@ export default function DailyCollectionPage() {
     return customers?.find(c => c.id === selectedCustomerId);
   }, [customers, selectedCustomerId]);
 
-  const projectedTotalBalance = useMemo(() => {
-    const prevBal = selectedCustomer?.currentBalance || 0;
-    const cash = Number(formData.cash) || 0;
-    const charge = Number(formData.charge) || 0;
-    return prevBal + charge - cash;
-  }, [selectedCustomer, formData.cash, formData.charge]);
+  const restBalance = selectedCustomer?.currentBalance || 0;
+  const todaysPending = useMemo(() => {
+    const total = Number(formData.charge) || 0;
+    const received = Number(formData.cash) || 0;
+    return total - received;
+  }, [formData.charge, formData.cash]);
+
+  const finalBalance = useMemo(() => {
+    return restBalance + todaysPending;
+  }, [restBalance, todaysPending]);
 
   const handleTransaction = async () => {
     if (!firestore || !user) return;
@@ -102,7 +105,7 @@ export default function DailyCollectionPage() {
       const transRef = doc(collection(firestore, 'customers', targetCustomerId, 'transactions'));
       batch.set(transRef, {
         customerId: targetCustomerId,
-        type: charge > 0 ? 'charge' : 'payment',
+        type: 'ledger_entry',
         amount: charge || cash,
         amountGiven: charge,
         cashReceived: cash,
@@ -200,10 +203,10 @@ export default function DailyCollectionPage() {
       </Card>
 
       <Dialog open={isModalOpen} onOpenChange={(open) => { setIsModalOpen(open); if(!open) resetForm(); }}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[650px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-headline text-2xl">New Transaction</DialogTitle>
-            <DialogDescription>Record a new firm entry or payment received.</DialogDescription>
+            <DialogDescription>Record a new firm entry with bill details and crate balance.</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-6 py-4">
@@ -221,7 +224,7 @@ export default function DailyCollectionPage() {
               </div>
 
               {!isNewCustomer ? (
-                <div className="space-y-4">
+                <div className="space-y-2">
                   <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                     <SelectTrigger className="h-12">
                       <SelectValue placeholder="Search & Select Customer..." />
@@ -243,9 +246,9 @@ export default function DailyCollectionPage() {
                     <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border animate-in fade-in zoom-in duration-200">
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Wallet className="h-4 w-4" />
-                        <span>Previous Outstanding Balance:</span>
+                        <span>Rest Balance (Previous Pending):</span>
                       </div>
-                      <span className="font-bold text-destructive">₹{selectedCustomer.currentBalance.toLocaleString('en-IN')}</span>
+                      <span className="font-bold text-destructive">₹{restBalance.toLocaleString('en-IN')}</span>
                     </div>
                   )}
                 </div>
@@ -278,33 +281,46 @@ export default function DailyCollectionPage() {
                </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                <div className="space-y-2">
                  <Label className="font-bold flex items-center gap-1 text-primary"><Box className="h-3 w-3" /> Crates</Label>
                  <Input type="number" placeholder="0" value={formData.crates} onChange={e => setFormData({...formData, crates: e.target.value})} />
                </div>
                <div className="space-y-2">
-                 <Label className="font-bold text-accent">Cash In</Label>
+                 <Label className="font-bold">Total Amount</Label>
+                 <Input type="number" placeholder="₹0" value={formData.charge} onChange={e => setFormData({...formData, charge: e.target.value})} />
+               </div>
+               <div className="space-y-2">
+                 <Label className="font-bold text-accent">Amount Received</Label>
                  <Input type="number" placeholder="₹0" value={formData.cash} onChange={e => setFormData({...formData, cash: e.target.value})} />
                </div>
                <div className="space-y-2">
-                 <Label className="font-bold text-destructive">Balance (Order Value)</Label>
-                 <Input type="number" placeholder="₹0" value={formData.charge} onChange={e => setFormData({...formData, charge: e.target.value})} />
+                 <Label className="font-bold text-destructive">Balance</Label>
+                 <Input 
+                    type="number" 
+                    readOnly 
+                    value={finalBalance} 
+                    className="bg-muted font-bold text-destructive border-destructive/30"
+                 />
                </div>
             </div>
 
             {selectedCustomer && (
-              <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20 animate-in fade-in slide-in-from-bottom-2">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                    <IndianRupee className="h-5 w-5" />
-                  </div>
+              <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 space-y-2 animate-in fade-in slide-in-from-bottom-2">
+                <div className="flex justify-between text-xs text-muted-foreground uppercase font-black tracking-widest">
+                  <span>Breakdown</span>
+                  <span>Calculated Ledger</span>
+                </div>
+                <div className="flex items-center justify-between">
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Projected New Total Balance</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">₹{selectedCustomer.currentBalance.toLocaleString('en-IN')}</span>
-                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-lg font-black text-destructive">₹{projectedTotalBalance.toLocaleString('en-IN')}</span>
+                    <span className="text-xs">Today's Pending: ₹{todaysPending.toLocaleString('en-IN')}</span>
+                    <span className="text-xs">Rest Balance: ₹{restBalance.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <ArrowRight className="h-4 w-4 text-primary" />
+                    <div className="text-right">
+                      <span className="text-[10px] block text-muted-foreground font-bold uppercase">New Total Balance</span>
+                      <span className="text-xl font-black text-destructive">₹{finalBalance.toLocaleString('en-IN')}</span>
                     </div>
                   </div>
                 </div>
